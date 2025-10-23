@@ -168,13 +168,18 @@ impl View {
         if !desc.is_empty() {
             let desc_lines = View::wrap_line(&format!("{}{}", " ".repeat(url.len()+4), desc), screen_width);
 
+            // Push the URL and the first line of the description
             spans.push(Span::raw("  ".to_string()));
             spans.push(Span::raw(desc_lines[0].trim_start().to_string()));
             lines.push(Line::from(spans));
 
+            // Push the rest of the lines of the description
             for _line in desc_lines[1..].iter() {
                 lines.push(Line::raw(_line.clone()));
             }
+        } else {
+            // Push only the URL
+            lines.push(Line::from(spans));
         }
 
         (lines, url)

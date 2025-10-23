@@ -58,6 +58,7 @@ impl Screen {
 
         self.terminal.draw(|frame: &mut Frame| {
             let total_area = &frame.area();
+            // TODO: Set a minimum/maximum of pixels
             let (view_area, url_input_area) = if url_input.is_visible() {
                 (Screen::get_v_rect(total_area, 0, 93),
                  Screen::get_v_rect(total_area, 93, 100))
@@ -68,7 +69,10 @@ impl Screen {
 
             let (view_widget, links) = self.view.build(&capsule.body, total_area.width);
             for (partial_url, row, col_start, col_end) in links {
-                let url = url_utils::concat_url(&capsule.url, &partial_url);
+                let mut url = partial_url.clone();
+                if !partial_url.starts_with("gemini://") && !partial_url.starts_with("capsule:") {
+                    url = url_utils::concat_url(&capsule.url, &partial_url);
+                }
                 self.view.add_link(ViewLink::new(url, row, col_start, col_end ));
             }
             let url_input_widget = self.url_input.build();

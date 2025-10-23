@@ -1,7 +1,7 @@
 use crate::response::Response;
 
 /// Abstraction of a gemini capsule containing a page
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Capsule {
     pub url: String,
     pub body: String

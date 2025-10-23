@@ -2,23 +2,34 @@ use std::io::Write;
 use crossterm::event::{self, Event, KeyCode, MouseEvent, MouseEventKind};
 use crossterm::event::MouseButton::Left;
 use chrono::{Local};
+use crate::bookmark_manager::BookmarkManager;
 use crate::tls_client;
 use crate::response;
 use response::Response;
 use crate::terminal;
 use terminal::screen::Screen;
 use crate::url_utils;
-use crate::history;
-use history::History;
+use crate::history_manager;
+use history_manager::History;
+use crate::session_history;
+use session_history::SessionHistory;
 use crate::image;
 use crate::capsule;
 use capsule::Capsule;
+use crate::constants::*;
+
+// TODO: Timeout errors
+// TODO: 40 errors
+// TODO: 50 errors
+// TODO: 60 errors
+// TODO: 10 input
+// TODO: log.txt when launching from /usr
+// TODO: URL as input
 
 const MAX_CONNECTION_ATTEMPTS: u16 = 10;
 
 pub fn log(message: &str) {
     let now: chrono::DateTime<chrono::Local> = Local::now();
-
     let timestamp = now.format("%Y-%m-%d %H:%M:%S").to_string();
 
     let mut file = std::fs::OpenOptions::new()
@@ -40,6 +51,8 @@ enum ClientMode {
 pub struct GeminiClient {
     screen: Screen,
     history: History,
+    session_history: SessionHistory,
+    bookmark_manager: BookmarkManager,
     actual_capsule: Capsule,
     mode: ClientMode,
     is_quit: bool
@@ -51,6 +64,8 @@ impl GeminiClient {
         GeminiClient {
             screen: Screen::new(),
             history: History::new(),
+            session_history: SessionHistory::new(),
+            bookmark_manager: BookmarkManager::new(),
             actual_capsule: Capsule::empty(),
             mode: ClientMode::ViewInput,
             is_quit: false
@@ -77,6 +92,7 @@ impl GeminiClient {
     pub fn navigate_to(&mut self, url: &str) {
         self._navigate_to(url, 0);
     }
+
     fn _navigate_to(&mut self, url: &str, attempts: u16) {
         // Remove protocol
         let url = if url.starts_with("gemini://") {
@@ -85,57 +101,65 @@ impl GeminiClient {
             url
         };
 
-        let response = GeminiClient::get_page(url);
+        self.history.add_url(url);
+        self.session_history.add_url(url);
         self.screen.get_view().set_scroll(0);
         self.screen.get_view().empty_links();
-        self.history.add_url(url);
         self.screen.get_url_input().set_text(url);
 
-        self.actual_capsule = match response.status_code {
-            // Input request
-            10..=11 => Capsule::from_response(response),
-            // Success
-            20 => {
-                self.history.add_url(&response.url);
-                if response.meta == "image/jpeg" {
-                    image::show_image(&response.body);
-                    Capsule::new(&response.url, "Image Downloaded")
-                } else {
-                    Capsule::from_response(response)
-                }
-            },
-            // Redirection
-            30..=31 => {
-                if attempts < MAX_CONNECTION_ATTEMPTS {
-                    self._navigate_to(&url_utils::concat_url(url, &response.meta), attempts+1);
-                    self.actual_capsule.clone()
-                } else {
-                    let status_code = response.status_code;
-                    Capsule::new(&response.url, &format!("{status_code} Reached maximum redirect attempts to {url}."))
-                }
-            },
-            // Temporary failure
-            40..=41 => {
-                if attempts < MAX_CONNECTION_ATTEMPTS {
-                    self._navigate_to(url, attempts+1);
-                    self.actual_capsule.clone()
-                } else {
-                    let status_code = response.status_code;
-                    Capsule::new(&response.url, &format!("{status_code}: Reached maximum connection attempts to {url}."))
-                }
-            },
-            // Permanent failure
-            50..=59 => {
-                Capsule::from_response(response)
-            },
-            // Certificate request
-            60..=62 => {
-                Capsule::from_response(response)
-            }
+        let response = GeminiClient::get_page(url);
+
+        self.actual_capsule = match url {
+            URL_CAPSULE_HISTORY => self.history.to_capsule(),
+            URL_CAPSULE_BOOKMARKS => self.bookmark_manager.to_capsule(),
             _ => {
-                Capsule::from_response(response)
+                match response.status_code {
+                    // Input request
+                    10..=11 => Capsule::from_response(response),
+                    // Success
+                    20 => {
+                        self.history.add_url(&response.url);
+                        if response.meta == "image/jpeg" {
+                            image::show_image(&response.body);
+                            Capsule::new(&response.url, "Image Downloaded")
+                        } else {
+                            Capsule::from_response(response)
+                        }
+                    },
+                    // Redirection
+                    30..=31 => {
+                        if attempts < MAX_CONNECTION_ATTEMPTS {
+                            self._navigate_to(&url_utils::concat_url(url, &response.meta), attempts+1);
+                            self.actual_capsule.clone()
+                        } else {
+                            let status_code = response.status_code;
+                            Capsule::new(&response.url, &format!("{status_code} Reached maximum redirect attempts to {url}."))
+                        }
+                    },
+                    // Temporary failure
+                    40..=41 => {
+                        if attempts < MAX_CONNECTION_ATTEMPTS {
+                            self._navigate_to(url, attempts+1);
+                            self.actual_capsule.clone()
+                        } else {
+                            let status_code = response.status_code;
+                            Capsule::new(&response.url, &format!("{status_code}: Reached maximum connection attempts to {url}."))
+                        }
+                    },
+                    // Permanent failure
+                    50..=59 => {
+                        Capsule::from_response(response)
+                    },
+                    // Certificate request
+                    60..=62 => {
+                        Capsule::from_response(response)
+                    }
+                    _ => {
+                        Capsule::from_response(response)
+                    }
+                }
             }
-        };
+        }
     }
 
     pub fn run(&mut self) {
@@ -153,8 +177,19 @@ impl GeminiClient {
                 match key_event.code {
                     KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc =>
                         self.is_quit = true,
-                    KeyCode::Home      => self.screen.get_view().set_scroll(0),
-                    KeyCode::End       => {
+                    KeyCode::Char('h') | KeyCode::Char('H') => self.navigate_to(URL_CAPSULE_HISTORY),
+                    KeyCode::Char('b') | KeyCode::Char('B') => self.navigate_to(URL_CAPSULE_BOOKMARKS),
+                    KeyCode::Char('d') | KeyCode::Char('D') => {
+                        let url = &self.actual_capsule.url;
+
+                        if self.bookmark_manager.has_bookmark(url) {
+                            self.bookmark_manager.remove_bookmark(url).unwrap();
+                        } else {
+                            self.bookmark_manager.add_bookmark(url).unwrap();
+                        }
+                    },
+                    KeyCode::Home => self.screen.get_view().set_scroll(0),
+                    KeyCode::End  => {
                         let view = self.screen.get_view();
                         let total_lines = view.get_total_lines();
                         view.set_scroll(total_lines-20);
@@ -164,11 +199,12 @@ impl GeminiClient {
                     KeyCode::PageUp    => self.screen.get_view().scroll_pagedown(),
                     KeyCode::PageDown  => self.screen.get_view().scroll_pageup(),
                     KeyCode::Backspace => {
-                        if let Some(url) = self.history.move_previous() {
+                        if let Some(url) = self.session_history.move_previous() {
+                            let url = url.to_string();
                             self.navigate_to(&url);
                         }
                     },
-                    KeyCode::F(6) => {
+                    KeyCode::F(6) | KeyCode::Char(':') => {
                         let url_input = self.screen.get_url_input();
                         url_input.toggle_visibility();
                         self.mode = ClientMode::UrlInput;
@@ -228,13 +264,12 @@ impl GeminiClient {
                 }
             },
             Event::Mouse(mouse_event) => {
+                // Allow view mouse input during URL input as well
                 self.handle_view_mouse_event(mouse_event);
             },
             _ => {}
         }
     }
-
-
 
     pub fn event_loop(&mut self) {
         let event = event::read().unwrap();

@@ -4,9 +4,13 @@ mod tls_client;
 mod response;
 mod terminal;
 mod url_utils;
-mod history;
+mod history_manager;
+mod history_entry;
+mod session_history;
 mod image;
 mod capsule;
+mod constants;
+mod bookmark_manager;
 
 fn main() {
     let url = "geminiprotocol.net";
