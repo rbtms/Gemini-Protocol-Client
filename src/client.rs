@@ -1,5 +1,5 @@
 use std::io::Write;
-use crossterm::event::{self, Event, KeyCode, MouseEventKind};
+use crossterm::event::{self, Event, KeyCode, MouseEvent, MouseEventKind};
 use crossterm::event::MouseButton::Left;
 use chrono::{Local};
 use crate::tls_client;
@@ -41,7 +41,8 @@ pub struct GeminiClient {
     screen: Screen,
     history: History,
     actual_capsule: Capsule,
-    mode: ClientMode
+    mode: ClientMode,
+    is_quit: bool
 }
 
 impl GeminiClient {
@@ -51,7 +52,8 @@ impl GeminiClient {
             screen: Screen::new(),
             history: History::new(),
             actual_capsule: Capsule::empty(),
-            mode: ClientMode::ViewInput
+            mode: ClientMode::ViewInput,
+            is_quit: false
         }
     }
 
@@ -137,82 +139,108 @@ impl GeminiClient {
     }
 
     pub fn run(&mut self) {
-        loop {
+        while !self.is_quit {
             self.screen.draw(&self.actual_capsule);
-
-            match event::read().unwrap() {
-                Event::Key(key_event) => {
-                    if self.mode == ClientMode::ViewInput {
-                        match key_event.code {
-                            KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc => break,
-                            KeyCode::Home      => self.screen.get_view().set_scroll(0),
-                            KeyCode::End       => {
-                                let view = self.screen.get_view();
-                                let total_lines = view.get_total_lines();
-                                view.set_scroll(total_lines-20);
-                            },
-                            KeyCode::Up        => self.screen.get_view().scroll_down(),
-                            KeyCode::Down      => self.screen.get_view().scroll_up(),
-                            KeyCode::PageUp    => self.screen.get_view().scroll_pagedown(),
-                            KeyCode::PageDown  => self.screen.get_view().scroll_pageup(),
-                            KeyCode::Backspace => {
-                                if let Some(url) = self.history.move_previous() {
-                                self.navigate_to(&url);
-                                }
-                            },
-                            KeyCode::F(6) => {
-                                let url_input = self.screen.get_url_input();
-                                url_input.toggle_visibility();
-                                self.mode = ClientMode::UrlInput;
-                            },
-                            _ => {}
-                        }
-                    } else {
-                        match key_event.code {
-                            KeyCode::Char(c) => self.screen.get_url_input().add_char(c),
-                            KeyCode::Backspace =>  self.screen.get_url_input().remove_last_char(),
-                            KeyCode::Left => self.screen.get_url_input().move_cursor_left(),
-                            KeyCode::Right => self.screen.get_url_input().move_cursor_right(),
-                            KeyCode::Home => self.screen.get_url_input().move_cursor_start(),
-                            KeyCode::End => self.screen.get_url_input().move_cursor_end(),
-                            KeyCode::Delete => self.screen.get_url_input().remove_next_char(),
-                            KeyCode::Enter => {
-                                let url_input = self.screen.get_url_input();
-                                let text = url_input.get_text().to_string();
-
-                                url_input.toggle_visibility();
-                                self.mode = ClientMode::ViewInput;
-                                self.navigate_to(&text);
-                            }
-                            KeyCode::F(6) | KeyCode::Esc => {
-                                let url_input = self.screen.get_url_input();
-                                url_input.toggle_visibility();
-                                self.mode = ClientMode::ViewInput;
-                            },
-                            _ => {}
-                        }
-                    }
-                },
-                Event::Mouse(mouse_event) => {
-                    match mouse_event.kind {
-                        MouseEventKind::ScrollDown => self.screen.get_view().scroll_up(),
-                        MouseEventKind::ScrollUp   => self.screen.get_view().scroll_down(),
-                        MouseEventKind::Down(Left) => {
-                            let col = mouse_event.column;
-                            let row = mouse_event.row;
-                            let url_option = self.screen.get_view().get_link_from_coord(row, col);
-
-                            if let Some(url) = url_option {
-                                self.navigate_to(&url);
-                            }
-                        },
-                        _ => {}
-                    }
-                }
-                _ => {}
-            }
+            self.event_loop();
         }
 
         self.screen.quit();
+    }
+
+    pub fn handle_view_event(&mut self, event: Event) {
+        match event {
+             Event::Key(key_event) => {
+                match key_event.code {
+                    KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc =>
+                        self.is_quit = true,
+                    KeyCode::Home      => self.screen.get_view().set_scroll(0),
+                    KeyCode::End       => {
+                        let view = self.screen.get_view();
+                        let total_lines = view.get_total_lines();
+                        view.set_scroll(total_lines-20);
+                    },
+                    KeyCode::Up        => self.screen.get_view().scroll_down(),
+                    KeyCode::Down      => self.screen.get_view().scroll_up(),
+                    KeyCode::PageUp    => self.screen.get_view().scroll_pagedown(),
+                    KeyCode::PageDown  => self.screen.get_view().scroll_pageup(),
+                    KeyCode::Backspace => {
+                        if let Some(url) = self.history.move_previous() {
+                            self.navigate_to(&url);
+                        }
+                    },
+                    KeyCode::F(6) => {
+                        let url_input = self.screen.get_url_input();
+                        url_input.toggle_visibility();
+                        self.mode = ClientMode::UrlInput;
+                    },
+                    _ => {}
+                }
+            },
+            Event::Mouse(mouse_event) => {
+                self.handle_view_mouse_event(mouse_event);
+            },
+            _ => {}
+        }
+    }
+
+    pub fn handle_view_mouse_event(&mut self, mouse_event: MouseEvent) {
+        match mouse_event.kind {
+            MouseEventKind::ScrollDown => self.screen.get_view().scroll_up(),
+            MouseEventKind::ScrollUp   => self.screen.get_view().scroll_down(),
+            MouseEventKind::Down(Left) => {
+                let col = mouse_event.column;
+                let row = mouse_event.row;
+                let url_option = self.screen.get_view().get_link_from_coord(row, col);
+
+                if let Some(url) = url_option {
+                    self.navigate_to(&url);
+                }
+            },
+            _ => {}
+        }
+    }
+
+    pub fn handle_url_input_event(&mut self, event: Event) {
+        match event {
+            Event::Key(key_event) => {
+                match key_event.code {
+                    KeyCode::Char(c) => self.screen.get_url_input().add_char(c),
+                    KeyCode::Backspace =>  self.screen.get_url_input().remove_last_char(),
+                    KeyCode::Left => self.screen.get_url_input().move_cursor_left(),
+                    KeyCode::Right => self.screen.get_url_input().move_cursor_right(),
+                    KeyCode::Home => self.screen.get_url_input().move_cursor_start(),
+                    KeyCode::End => self.screen.get_url_input().move_cursor_end(),
+                    KeyCode::Delete => self.screen.get_url_input().remove_next_char(),
+                    KeyCode::Enter => {
+                        let url_input = self.screen.get_url_input();
+                        let text = url_input.get_text().to_string();
+
+                        url_input.toggle_visibility();
+                        self.mode = ClientMode::ViewInput;
+                        self.navigate_to(&text);
+                    }
+                    KeyCode::F(6) | KeyCode::Esc => {
+                        let url_input = self.screen.get_url_input();
+                        url_input.toggle_visibility();
+                        self.mode = ClientMode::ViewInput;
+                    },
+                    _ => {}
+                }
+            },
+            Event::Mouse(mouse_event) => {
+                self.handle_view_mouse_event(mouse_event);
+            },
+            _ => {}
+        }
+    }
+
+
+
+    pub fn event_loop(&mut self) {
+        let event = event::read().unwrap();
+        match self.mode {
+            ClientMode::ViewInput => self.handle_view_event(event),
+            ClientMode::UrlInput  => self.handle_url_input_event(event)
+        }
     }
 }
