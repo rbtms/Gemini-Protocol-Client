@@ -28,6 +28,7 @@ impl BookmarkManager {
             OpenOptions::new()
                 .write(true)
                 .create(true)
+                .truncate(true)
                 .open(filepath)
                 .unwrap();
         }

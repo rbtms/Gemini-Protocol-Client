@@ -29,12 +29,13 @@ impl History {
             OpenOptions::new()
                 .write(true)
                 .create(true)
+                .truncate(true)
                 .open(filepath)
                 .unwrap();
         }
 
         if let Ok(file) = fs::File::open(filepath) {
-            for line in BufReader::new(file).lines().flatten() {
+            for line in BufReader::new(file).lines().map_while(Result::ok) {
                 let parts: Vec<&str> = line.splitn(2, ' ').collect();
                 if parts.len() == 2
                     && let Ok(epoch) = parts[0].parse::<i64>() {
