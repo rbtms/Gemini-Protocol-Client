@@ -200,7 +200,8 @@ impl View {
         let mut current_row: u16 = PADDING_TOP;
 
         for raw_line in content.lines() {
-            let line = raw_line.trim(); // TODO: Should I?
+            //let line = raw_line.trim(); // Should I?
+            let line = raw_line;
 
             // Replace #
             if line.starts_with("# ") {

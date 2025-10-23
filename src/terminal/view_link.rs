@@ -7,7 +7,6 @@ pub struct ViewLink {
 }
 
 impl ViewLink {
-    // TODO: Account for full URLs and non-gemini URLs
     pub fn new(url: String, row: u16, col_start: u16, col_end: u16) -> Self {
         ViewLink {
             url, row, col_start, col_end

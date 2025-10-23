@@ -6,20 +6,14 @@ use std::path::Path;
 use std::io::{Write};
 use crate::history_entry::HistoryEntry;
 
+/// A struct to maintain a history of visited URLs.
+///
+/// Parameters:
+/// - entries: A vector of history entries, each representing a URL visited and a timestamp
 pub struct History {
     entries: Vec<HistoryEntry>
 }
 
-/// A struct to maintain a history of visited URLs.
-///
-/// This struct is used to allow navigation back through previously visited pages.
-/// It stores a vector of URLs and maintains a current position index.
-///
-/// Parameters:
-/// - urls: A vector of strings, each representing a URL visited.
-/// - pos: The current index in the urls vector (0-based).
-///
-/// TODO: Returns previous pages even on the first index
 impl History {
     /// Initialize history from file
     pub fn new() -> Self {
