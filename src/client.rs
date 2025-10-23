@@ -1,0 +1,218 @@
+use std::io::Write;
+use crossterm::event::{self, Event, KeyCode, MouseEventKind};
+use crossterm::event::MouseButton::Left;
+use chrono::{Local};
+use crate::tls_client;
+use crate::response;
+use response::Response;
+use crate::terminal;
+use terminal::screen::Screen;
+use crate::url_utils;
+use crate::history;
+use history::History;
+use crate::image;
+use crate::capsule;
+use capsule::Capsule;
+
+const MAX_CONNECTION_ATTEMPTS: u16 = 10;
+
+pub fn log(message: &str) {
+    let now: chrono::DateTime<chrono::Local> = Local::now();
+
+    let timestamp = now.format("%Y-%m-%d %H:%M:%S").to_string();
+
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("log.txt")
+        .expect("Failed to open log file");
+
+    writeln!(file, "[{}] {}", timestamp, message)
+        .expect("Failed to write to log file");
+}
+
+#[derive(PartialEq)]
+enum ClientMode {
+    ViewInput,
+    UrlInput
+}
+
+pub struct GeminiClient {
+    screen: Screen,
+    history: History,
+    actual_capsule: Capsule,
+    mode: ClientMode
+}
+
+impl GeminiClient {
+    /// Creates a new instance of the client with an initialized screen, history, and empty capsule.
+    pub fn new() -> Self {
+        GeminiClient {
+            screen: Screen::new(),
+            history: History::new(),
+            actual_capsule: Capsule::empty(),
+            mode: ClientMode::ViewInput
+        }
+    }
+
+    /// Fetches a response from a given URL using TLS and returns a `Response` object.
+    ///
+    /// # Arguments
+    /// - url - A string slice representing the URL to fetch.
+    ///
+    /// # Returns
+    /// - A Response object containing the status code, URL, and metadata.
+    fn get_page(url: &str) -> Response {
+        let response_result = tls_client::get_page(url);
+        let response = response_result.unwrap_or(
+            Response::connection_error(url)
+        );
+
+        log(&format!("{url} -> {} {:?}", response.status_code, response.meta));
+        response
+    }
+
+    pub fn navigate_to(&mut self, url: &str) {
+        self._navigate_to(url, 0);
+    }
+    fn _navigate_to(&mut self, url: &str, attempts: u16) {
+        // Remove protocol
+        let url = if url.starts_with("gemini://") {
+            url.strip_prefix("gemini://").unwrap()
+        } else {
+            url
+        };
+
+        let response = GeminiClient::get_page(url);
+        self.screen.get_view().set_scroll(0);
+        self.screen.get_view().empty_links();
+        self.history.add_url(url);
+        self.screen.get_url_input().set_text(url);
+
+        self.actual_capsule = match response.status_code {
+            // Input request
+            10..=11 => Capsule::from_response(response),
+            // Success
+            20 => {
+                self.history.add_url(&response.url);
+                if response.meta == "image/jpeg" {
+                    image::show_image(&response.body);
+                    Capsule::new(&response.url, "Image Downloaded")
+                } else {
+                    Capsule::from_response(response)
+                }
+            },
+            // Redirection
+            30..=31 => {
+                if attempts < MAX_CONNECTION_ATTEMPTS {
+                    self._navigate_to(&url_utils::concat_url(url, &response.meta), attempts+1);
+                    self.actual_capsule.clone()
+                } else {
+                    let status_code = response.status_code;
+                    Capsule::new(&response.url, &format!("{status_code} Reached maximum redirect attempts to {url}."))
+                }
+            },
+            // Temporary failure
+            40..=41 => {
+                if attempts < MAX_CONNECTION_ATTEMPTS {
+                    self._navigate_to(url, attempts+1);
+                    self.actual_capsule.clone()
+                } else {
+                    let status_code = response.status_code;
+                    Capsule::new(&response.url, &format!("{status_code}: Reached maximum connection attempts to {url}."))
+                }
+            },
+            // Permanent failure
+            50..=59 => {
+                Capsule::from_response(response)
+            },
+            // Certificate request
+            60..=62 => {
+                Capsule::from_response(response)
+            }
+            _ => {
+                Capsule::from_response(response)
+            }
+        };
+    }
+
+    pub fn run(&mut self) {
+        loop {
+            self.screen.draw(&self.actual_capsule);
+
+            match event::read().unwrap() {
+                Event::Key(key_event) => {
+                    if self.mode == ClientMode::ViewInput {
+                        match key_event.code {
+                            KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc => break,
+                            KeyCode::Home      => self.screen.get_view().set_scroll(0),
+                            KeyCode::End       => {
+                                let view = self.screen.get_view();
+                                let total_lines = view.get_total_lines();
+                                view.set_scroll(total_lines-20);
+                            },
+                            KeyCode::Up        => self.screen.get_view().scroll_down(),
+                            KeyCode::Down      => self.screen.get_view().scroll_up(),
+                            KeyCode::PageUp    => self.screen.get_view().scroll_pagedown(),
+                            KeyCode::PageDown  => self.screen.get_view().scroll_pageup(),
+                            KeyCode::Backspace => {
+                                if let Some(url) = self.history.move_previous() {
+                                self.navigate_to(&url);
+                                }
+                            },
+                            KeyCode::F(6) => {
+                                let url_input = self.screen.get_url_input();
+                                url_input.toggle_visibility();
+                                self.mode = ClientMode::UrlInput;
+                            },
+                            _ => {}
+                        }
+                    } else {
+                        match key_event.code {
+                            KeyCode::Char(c) => self.screen.get_url_input().add_char(c),
+                            KeyCode::Backspace =>  self.screen.get_url_input().remove_last_char(),
+                            KeyCode::Left => self.screen.get_url_input().move_cursor_left(),
+                            KeyCode::Right => self.screen.get_url_input().move_cursor_right(),
+                            KeyCode::Home => self.screen.get_url_input().move_cursor_start(),
+                            KeyCode::End => self.screen.get_url_input().move_cursor_end(),
+                            KeyCode::Delete => self.screen.get_url_input().remove_next_char(),
+                            KeyCode::Enter => {
+                                let url_input = self.screen.get_url_input();
+                                let text = url_input.get_text().to_string();
+
+                                url_input.toggle_visibility();
+                                self.mode = ClientMode::ViewInput;
+                                self.navigate_to(&text);
+                            }
+                            KeyCode::F(6) | KeyCode::Esc => {
+                                let url_input = self.screen.get_url_input();
+                                url_input.toggle_visibility();
+                                self.mode = ClientMode::ViewInput;
+                            },
+                            _ => {}
+                        }
+                    }
+                },
+                Event::Mouse(mouse_event) => {
+                    match mouse_event.kind {
+                        MouseEventKind::ScrollDown => self.screen.get_view().scroll_up(),
+                        MouseEventKind::ScrollUp   => self.screen.get_view().scroll_down(),
+                        MouseEventKind::Down(Left) => {
+                            let col = mouse_event.column;
+                            let row = mouse_event.row;
+                            let url_option = self.screen.get_view().get_link_from_coord(row, col);
+
+                            if let Some(url) = url_option {
+                                self.navigate_to(&url);
+                            }
+                        },
+                        _ => {}
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        self.screen.quit();
+    }
+}

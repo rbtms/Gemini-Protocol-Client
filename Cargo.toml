@@ -1,0 +1,11 @@
+[package]
+name = "gemini_client"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+native-tls = "0.2"
+color-eyre = "*"
+ratatui = "0.29"
+crossterm = "*"
+chrono = "*"
