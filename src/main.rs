@@ -21,7 +21,6 @@ mod bookmark_manager;
 // TODO: midnight.pub/posts/2700 for example keeps returning "pattern not found"
 // TODO: Use a logger library
 // TODO: F5
-// TODO: del works well, but backspace doesnt delete the previous character in the cursor
 // TODO: There are a lot of webpages giving 50 and 51 errors when they shouldn't
 // TODO: Cache webpages since they mostly dont change
 

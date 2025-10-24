@@ -252,7 +252,7 @@ impl GeminiClient {
             Event::Key(key_event) => {
                 match key_event.code {
                     KeyCode::Char(c) => self.screen.get_mut_url_input().add_char(c),
-                    KeyCode::Backspace =>  self.screen.get_mut_url_input().remove_last_char(),
+                    KeyCode::Backspace =>  self.screen.get_mut_url_input().remove_prev_char(),
                     KeyCode::Left => self.screen.get_mut_url_input().move_cursor_left(),
                     KeyCode::Right => self.screen.get_mut_url_input().move_cursor_right(),
                     KeyCode::Home => self.screen.get_mut_url_input().move_cursor_start(),
