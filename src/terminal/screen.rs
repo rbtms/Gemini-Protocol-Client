@@ -9,6 +9,8 @@ use crate::terminal::view::View;
 use crate::terminal::view_link::ViewLink;
 use crate::terminal::url_input::UrlInput;
 
+const HEIGHT_URL_INPUT: u16 = 3;
+
 pub struct Screen {
     view: View,
     terminal: DefaultTerminal,
@@ -57,17 +59,11 @@ impl Screen {
         let url_input = &self.url_input;
 
         self.terminal.draw(|frame: &mut Frame| {
-            let total_area = &frame.area();
-            // TODO: Set a minimum/maximum of pixels
-            let (view_area, url_input_area) = if url_input.is_visible() {
-                (Screen::get_v_rect(total_area, 0, 93),
-                 Screen::get_v_rect(total_area, 93, 100))
-            } else {
-                (Screen::get_v_rect(total_area,0, 100),
-                 Screen::get_v_rect(total_area, 100, 100))
-            };
-
+            let total_area = frame.area();
             let (view_widget, links) = self.view.build(&capsule.body, total_area.width);
+            let url_input_widget = self.url_input.build();
+
+            // Add found urls
             for (partial_url, row, col_start, col_end) in links {
                 let mut url = partial_url.clone();
                 if !partial_url.starts_with("gemini://") && !partial_url.starts_with("capsule:") {
@@ -75,26 +71,18 @@ impl Screen {
                 }
                 self.view.add_link(ViewLink::new(url, row, col_start, col_end ));
             }
-            let url_input_widget = self.url_input.build();
 
-            frame.render_widget(view_widget, view_area);
-            frame.render_widget(url_input_widget, url_input_area);
+            // Render widgets
+            if url_input.is_visible() && total_area.height > HEIGHT_URL_INPUT {
+                let view_area = Rect::new(0, 0, total_area.width, total_area.height-HEIGHT_URL_INPUT);
+                let url_input_area = Rect::new(0, total_area.height-HEIGHT_URL_INPUT, total_area.width, HEIGHT_URL_INPUT);
+
+                frame.render_widget(view_widget, view_area);
+                frame.render_widget(url_input_widget, url_input_area);
+            } else {
+                frame.render_widget(view_widget, total_area);
+            }
         }).unwrap();
-    }
-
-    fn get_v_rect(total_area: &Rect, v_start_percent: u16, v_end_percent: u16) -> Rect {
-        // Ensure percentages are within valid bounds (0-100)
-        let start_y = total_area.y + (total_area.height * v_start_percent / 100);
-        let end_y = total_area.y + (total_area.height * v_end_percent / 100);
-        let height = end_y - start_y;
-
-        // Return the rectangle representing the vertical slice of the screen
-        Rect {
-            x: total_area.x,       // Start at the same x-coordinate as the full screen area
-            y: start_y,            // Start the rectangle from the calculated y position
-            width: total_area.width, // Use the full width
-            height,                 // Set the height based on the start and end percentages
-        }
     }
 
     /// Quits the screen by disabling mouse capture and restoring the terminal to its original state.
