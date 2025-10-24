@@ -70,24 +70,6 @@ impl History {
         }
     }
 
-    // /// Moves to the previous URL in the history and returns it.
-    // ///
-    // /// If the current position is 0, returns None.
-    // /// Otherwise, moves back one step and returns the URL at the new position.
-    // ///
-    // /// Returns:
-    // /// - Option<String>: The URL at the previous position, or None if at the start.
-    // pub fn move_previous(&mut self) -> Option<String> {
-    //     if self.pos == 0 {
-    //         None
-    //     } else if self.pos == 1 {
-    //         Some(self.entries[self.pos-1].url.clone())
-    //     } else {
-    //         self.pos -= 1;
-    //         Some(self.entries[self.pos-1].url.clone())
-    //     }
-    // }
-
     /// Create the history capsule from the browser history
     pub fn to_capsule(&self) -> Capsule {
         let mut body = String::from("# History\n\n");
