@@ -33,9 +33,6 @@ impl View {
         }
     }
 
-    // total_lines getter
-    pub fn get_total_lines(&self) -> u16 { self.total_lines }
-
     pub fn set_scroll(&mut self, scroll: u16) {
         self.scroll = scroll;
     }
