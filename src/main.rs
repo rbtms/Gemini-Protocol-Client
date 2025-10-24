@@ -18,7 +18,6 @@ mod data_directory;
 // TODO: Should I be able to connect to the first ones? kennedy.gemi.dev/observatory/known-hosts
 // TODO: I feel like this should not have broken lines on links geminiquickst.art
 // TODO: midnight.pub/posts/2700 for example keeps returning "pattern not found"
-// TODO: Use a logger library
 // TODO: Cache webpages since they mostly dont change
 
 // Obtain the URL passed as command line argument

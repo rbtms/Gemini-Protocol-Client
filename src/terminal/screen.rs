@@ -73,7 +73,11 @@ impl Screen {
             for (partial_url, row, col_start, col_end) in links {
                 let mut url = partial_url.clone();
                 if !partial_url.starts_with("gemini://") && !partial_url.starts_with("capsule:") {
-                    url = url_utils::concat_url(&capsule.url, &partial_url);
+                    if partial_url.starts_with("//") {
+                        url = url.replacen("//", "gemini://", 1);
+                    } else {
+                        url = url_utils::concat_url(&capsule.url, &partial_url);
+                    }
                 }
                 self.view.add_link(ViewLink::new(url, row, col_start, col_end ));
             }
