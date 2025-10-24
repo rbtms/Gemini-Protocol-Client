@@ -120,10 +120,12 @@ impl GeminiClient {
                     // Success
                     20 => {
                         self.history.add_url(&response.url);
+
                         if meta == "image/jpeg" {
                             image::show_image(&response.body);
                             Capsule::new(&response.url, "Image Downloaded")
                         } else {
+                            log(&Capsule::from_response(&response).body);
                             Capsule::from_response(&response)
                         }
                     },
@@ -138,12 +140,7 @@ impl GeminiClient {
                     },
                     // Temporary failure
                     40..=41 => {
-                        if attempts < MAX_CONNECTION_ATTEMPTS {
-                            self._navigate_to(url, attempts+1);
-                            self.actual_capsule.clone()
-                        } else {
-                            Capsule::new(&response.url, &format!("{status_code} {meta}: Reached maximum connection attempts to {url}."))
-                        }
+                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
                     },
                     // Permanent failure
                     50..=59 => {
@@ -162,7 +159,6 @@ impl GeminiClient {
     }
 
     fn set_session_scroll(&mut self, scroll: u16) {
-        log(&format!("{scroll}"));
         self.session_history.set_actual_scroll(scroll);
     }
 

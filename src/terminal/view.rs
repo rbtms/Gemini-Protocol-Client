@@ -237,7 +237,7 @@ impl View {
     // Parses a line in a preformatted block
     fn parse_peformatted_line(line_content: String, block_width: u16) -> Line<'static> {
         Line::styled(
-        format!("{}{}", line_content, " ".repeat(block_width as usize - line_content.chars().count() + 2)),
+        format!("{}{}", line_content, " ".repeat(block_width as usize - line_content.chars().count())),
         Style::default().fg(COLOR_FG_PREFORMATTED_BLOCK).bg(COLOR_BG_PREFORMATTED_BLOCK)
         )
     }
@@ -269,7 +269,7 @@ impl View {
         let mut link_data: Vec<(String, u16, u16, u16)> = Vec::new();
         let mut current_row: u16 = PADDING_TOP;
         let mut is_preformatted_block = false;
-        let mut peformatted_lines: Vec<String> = Vec::new();
+        let mut preformatted_lines: Vec<String> = Vec::new();
         let mut preformatted_block_width: u16 = 0;
 
         for raw_line in content.lines() {
@@ -294,7 +294,7 @@ impl View {
                         preformatted_block_width = line_length_in_chars;
                     }
 
-                    peformatted_lines.push(wrapped_line.clone());
+                    preformatted_lines.push(wrapped_line.clone());
                     current_row += 1;
                 }
 
@@ -337,13 +337,14 @@ impl View {
 
                 // Closing tag
                 if !is_preformatted_block {
-                    for raw_line in &peformatted_lines {
+                    for raw_line in &preformatted_lines {
                         lines.push(View::parse_peformatted_line(raw_line.to_string(), preformatted_block_width));
                     }
                 }
 
                 // Add padding on the start and end
                 lines.push(Line::raw("".to_string()));
+
                 current_row += 1;
             // List
             } else if line.starts_with("* ") {
