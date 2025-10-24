@@ -125,7 +125,6 @@ impl GeminiClient {
                             image::show_image(&response.body);
                             Capsule::new(&response.url, "Image Downloaded")
                         } else {
-                            log(&Capsule::from_response(&response).body);
                             Capsule::from_response(&response)
                         }
                     },
