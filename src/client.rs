@@ -84,6 +84,12 @@ impl GeminiClient {
 
     pub fn navigate_to(&mut self, url: &str) {
         self._navigate_to(url, 0);
+        self.screen.get_mut_view().scroll_start();
+    }
+
+    pub fn navigate_to_with_scroll(&mut self, url: &str, scroll: u16) {
+        self._navigate_to(url, 0);
+        self.screen.get_mut_view().set_scroll(scroll);
     }
 
     fn _navigate_to(&mut self, url: &str, attempts: u16) {
@@ -96,9 +102,8 @@ impl GeminiClient {
 
         self.history.add_url(url);
         self.session_history.add_url(url);
-        self.screen.get_view().set_scroll(0);
-        self.screen.get_view().empty_links();
-        self.screen.get_url_input().set_text(url);
+        self.screen.get_mut_view().empty_links();
+        self.screen.get_mut_url_input().set_text(url);
 
         let response = GeminiClient::get_page(url);
 
@@ -106,27 +111,29 @@ impl GeminiClient {
             URL_CAPSULE_HISTORY => self.history.to_capsule(),
             URL_CAPSULE_BOOKMARKS => self.bookmark_manager.to_capsule(),
             _ => {
-                match response.status_code {
+                let status_code = response.status_code;
+                let meta = &response.meta;
+
+                match status_code {
                     // Input request
-                    10..=11 => Capsule::from_response(response),
+                    10..=11 => Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}")),
                     // Success
                     20 => {
                         self.history.add_url(&response.url);
-                        if response.meta == "image/jpeg" {
+                        if meta == "image/jpeg" {
                             image::show_image(&response.body);
                             Capsule::new(&response.url, "Image Downloaded")
                         } else {
-                            Capsule::from_response(response)
+                            Capsule::from_response(&response)
                         }
                     },
                     // Redirection
                     30..=31 => {
                         if attempts < MAX_CONNECTION_ATTEMPTS {
-                            self._navigate_to(&url_utils::concat_url(url, &response.meta), attempts+1);
+                            self._navigate_to(&url_utils::concat_url(url, meta), attempts+1);
                             self.actual_capsule.clone()
                         } else {
-                            let status_code = response.status_code;
-                            Capsule::new(&response.url, &format!("{status_code} Reached maximum redirect attempts to {url}."))
+                            Capsule::new(&response.url, &format!("{status_code} {meta}: Reached maximum redirect attempts to {url}."))
                         }
                     },
                     // Temporary failure
@@ -135,33 +142,28 @@ impl GeminiClient {
                             self._navigate_to(url, attempts+1);
                             self.actual_capsule.clone()
                         } else {
-                            let status_code = response.status_code;
-                            Capsule::new(&response.url, &format!("{status_code}: Reached maximum connection attempts to {url}."))
+                            Capsule::new(&response.url, &format!("{status_code} {meta}: Reached maximum connection attempts to {url}."))
                         }
                     },
                     // Permanent failure
                     50..=59 => {
-                        Capsule::from_response(response)
+                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
                     },
                     // Certificate request
                     60..=62 => {
-                        Capsule::from_response(response)
+                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
                     }
                     _ => {
-                        Capsule::from_response(response)
+                        Capsule::from_response(&response)
                     }
                 }
             }
         }
     }
 
-    pub fn run(&mut self) {
-        while !self.is_quit {
-            self.screen.draw(&self.actual_capsule);
-            self.event_loop();
-        }
-
-        self.screen.quit();
+    fn set_session_scroll(&mut self, scroll: u16) {
+        log(&format!("{scroll}"));
+        self.session_history.set_actual_scroll(scroll);
     }
 
     pub fn handle_view_event(&mut self, event: Event) {
@@ -181,24 +183,39 @@ impl GeminiClient {
                             self.bookmark_manager.add_bookmark(url).unwrap();
                         }
                     },
-                    KeyCode::Home => self.screen.get_view().set_scroll(0),
-                    KeyCode::End  => {
-                        let view = self.screen.get_view();
-                        let total_lines = view.get_total_lines();
-                        view.set_scroll(total_lines-20);
+                    KeyCode::Home => {
+                        let scroll = self.screen.get_mut_view().scroll_start();
+                        self.set_session_scroll(scroll);
                     },
-                    KeyCode::Up        => self.screen.get_view().scroll_down(),
-                    KeyCode::Down      => self.screen.get_view().scroll_up(),
-                    KeyCode::PageUp    => self.screen.get_view().scroll_pagedown(),
-                    KeyCode::PageDown  => self.screen.get_view().scroll_pageup(),
+                    KeyCode::End       => {
+                        let scroll = self.screen.get_mut_view().scroll_end();
+                        self.set_session_scroll(scroll);
+                    },
+                    KeyCode::Up        => {
+                        let scroll = self.screen.get_mut_view().scroll_down();
+                        self.set_session_scroll(scroll);
+                    },
+                    KeyCode::Down      => {
+                        let scroll = self.screen.get_mut_view().scroll_up();
+                        self.set_session_scroll(scroll);
+                    },
+                    KeyCode::PageUp    => {
+                        let scroll = self.screen.get_mut_view().scroll_pageup();
+                        self.set_session_scroll(scroll);
+                    },
+                    KeyCode::PageDown  => {
+                        let scroll = self.screen.get_mut_view().scroll_pagedown();
+                        self.set_session_scroll(scroll);
+                    },
                     KeyCode::Backspace => {
-                        if let Some(url) = self.session_history.move_previous() {
-                            let url = url.to_string();
-                            self.navigate_to(&url);
+                        if let Some(entry) = self.session_history.move_previous() {
+                            let url = entry.get_url().to_string();
+                            let scroll = entry.get_scroll();
+                            self.navigate_to_with_scroll(&url, scroll);
                         }
                     },
                     KeyCode::F(6) | KeyCode::Char(':') => {
-                        let url_input = self.screen.get_url_input();
+                        let url_input = self.screen.get_mut_url_input();
                         url_input.toggle_visibility();
                         self.mode = ClientMode::UrlInput;
                     },
@@ -214,34 +231,40 @@ impl GeminiClient {
 
     pub fn handle_view_mouse_event(&mut self, mouse_event: MouseEvent) {
         match mouse_event.kind {
-            MouseEventKind::ScrollDown => self.screen.get_view().scroll_up(),
-            MouseEventKind::ScrollUp   => self.screen.get_view().scroll_down(),
+            MouseEventKind::ScrollDown => {
+                let scroll = self.screen.get_mut_view().scroll_up();
+                self.set_session_scroll(scroll);
+            },
+            MouseEventKind::ScrollUp   => {
+                let scroll = self.screen.get_mut_view().scroll_down();
+                self.set_session_scroll(scroll);
+            },
             MouseEventKind::Down(Left) => {
                 let col = mouse_event.column;
                 let row = mouse_event.row;
-                let url_option = self.screen.get_view().get_link_from_coord(row, col);
+                let url_option = self.screen.get_mut_view().get_link_from_coord(row, col);
 
                 if let Some(url) = url_option {
                     self.navigate_to(&url);
                 }
             },
             _ => {}
-        }
+        };
     }
 
     pub fn handle_url_input_event(&mut self, event: Event) {
         match event {
             Event::Key(key_event) => {
                 match key_event.code {
-                    KeyCode::Char(c) => self.screen.get_url_input().add_char(c),
-                    KeyCode::Backspace =>  self.screen.get_url_input().remove_last_char(),
-                    KeyCode::Left => self.screen.get_url_input().move_cursor_left(),
-                    KeyCode::Right => self.screen.get_url_input().move_cursor_right(),
-                    KeyCode::Home => self.screen.get_url_input().move_cursor_start(),
-                    KeyCode::End => self.screen.get_url_input().move_cursor_end(),
-                    KeyCode::Delete => self.screen.get_url_input().remove_next_char(),
+                    KeyCode::Char(c) => self.screen.get_mut_url_input().add_char(c),
+                    KeyCode::Backspace =>  self.screen.get_mut_url_input().remove_last_char(),
+                    KeyCode::Left => self.screen.get_mut_url_input().move_cursor_left(),
+                    KeyCode::Right => self.screen.get_mut_url_input().move_cursor_right(),
+                    KeyCode::Home => self.screen.get_mut_url_input().move_cursor_start(),
+                    KeyCode::End => self.screen.get_mut_url_input().move_cursor_end(),
+                    KeyCode::Delete => self.screen.get_mut_url_input().remove_next_char(),
                     KeyCode::Enter => {
-                        let url_input = self.screen.get_url_input();
+                        let url_input = self.screen.get_mut_url_input();
                         let text = url_input.get_text().to_string();
 
                         url_input.toggle_visibility();
@@ -249,7 +272,7 @@ impl GeminiClient {
                         self.navigate_to(&text);
                     }
                     KeyCode::F(6) | KeyCode::Esc => {
-                        let url_input = self.screen.get_url_input();
+                        let url_input = self.screen.get_mut_url_input();
                         url_input.toggle_visibility();
                         self.mode = ClientMode::ViewInput;
                     },
@@ -270,5 +293,14 @@ impl GeminiClient {
             ClientMode::ViewInput => self.handle_view_event(event),
             ClientMode::UrlInput  => self.handle_url_input_event(event)
         }
+    }
+
+    pub fn run(&mut self) {
+        while !self.is_quit {
+            self.screen.draw(&self.actual_capsule);
+            self.event_loop();
+        }
+
+        self.screen.quit();
     }
 }

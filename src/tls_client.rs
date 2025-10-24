@@ -9,8 +9,8 @@ use std::net::SocketAddr;
 
 type TlsTcpStream = TlsStream<TcpStream>;
 const PORT_GEMINI: u32 = 1965;
-const TIMEOUT_CONNECTION: Duration = Duration::from_secs(10);
-const TIMEOUT_READ_WRITE: Duration = Duration::from_secs(10);
+const TIMEOUT_CONNECTION: Duration = Duration::from_secs(6);
+const TIMEOUT_READ_WRITE: Duration = Duration::from_secs(6);
 
 /// Resolves a hostname and port into a SocketAddr.
 /// Returns the first resolved address or an error if resolution fails.

@@ -10,13 +10,13 @@ const PADDING_BOTTOM: u16 = 0;
 const SCROLL_LINES: u16 = 3; // Number of line skipped by scrolling
 const SCROLL_PAGE_SIZE: u16 = 20; // Number of lines skipped when skipping pages
 
-const COLOR_H1: Color           = Color::Green;
-const COLOR_H2: Color           = Color::Yellow;
-const COLOR_H3: Color           = Color::Red;
-const COLOR_LINKS: Color        = Color::Blue;
-const COLOR_FG_ALT_TEXT: Color  = Color::Black;
-const COLOR_BG_ALT_TEXT: Color  = Color::White;
-const COLOR_QUOTES:Color        = Color::Magenta;
+const COLOR_H1: Color = Color::Green;
+const COLOR_H2: Color = Color::Yellow;
+const COLOR_H3: Color = Color::Red;
+const COLOR_LINKS: Color = Color::Blue;
+const COLOR_FG_PREFORMATTED_BLOCK: Color = Color::Black;
+const COLOR_BG_PREFORMATTED_BLOCK: Color = Color::White;
+const COLOR_QUOTES:Color = Color::Magenta;
 
 pub struct View {
     links: Vec<ViewLink>,
@@ -36,38 +36,51 @@ impl View {
     // total_lines getter
     pub fn get_total_lines(&self) -> u16 { self.total_lines }
 
-    // scroll setter
     pub fn set_scroll(&mut self, scroll: u16) {
         self.scroll = scroll;
     }
 
     // Scroll up one page
-    pub fn scroll_pageup(&mut self) {
+    pub fn scroll_pagedown(&mut self) -> u16 {
         // TODO: Pass screen height instead
         if self.scroll + SCROLL_PAGE_SIZE < self.total_lines {
             self.scroll += SCROLL_PAGE_SIZE;
         }
+        self.scroll
     }
 
     // Scroll down one page
-    pub fn scroll_pagedown(&mut self) {
+    pub fn scroll_pageup(&mut self) -> u16 {
         if self.scroll > (SCROLL_PAGE_SIZE-1) {
             self.scroll -= SCROLL_PAGE_SIZE;
         } else {
             self.scroll = 0;
         }
+        self.scroll
     }
 
     // Scroll up
-    pub fn scroll_up(&mut self) {
+    pub fn scroll_up(&mut self) -> u16 {
         self.scroll += SCROLL_LINES;
+        self.scroll
     }
 
     // Scroll down
-    pub fn scroll_down(&mut self) {
+    pub fn scroll_down(&mut self) -> u16 {
         if self.scroll > (SCROLL_LINES-1) {
             self.scroll -= SCROLL_LINES;
         }
+        self.scroll
+    }
+
+    pub fn scroll_start(&mut self) -> u16 {
+        self.scroll = 0;
+        0
+    }
+
+    pub fn scroll_end(&mut self) -> u16 {
+        self.scroll = self.total_lines - 20;
+        self.scroll
     }
 
     // Empty the links vector
@@ -86,6 +99,35 @@ impl View {
         None
     }
 
+    fn split_line_into_parts(line: &str) -> Vec<String> {
+        let mut words_splitted: Vec<String> = Vec::new();
+        let mut word = String::new();
+        let mut is_space = line.chars().next().is_none_or(|c| c.is_whitespace());
+
+        for c in line.chars() {
+            if c.is_whitespace() == is_space {
+                // Keep adding characters to the current word
+                word.push(c);
+            } else {
+                // We encountered a space/non-space transition
+                if !word.is_empty() {
+                    words_splitted.push(word);
+                    word = String::new(); // Start a new word
+                }
+                // Start a new word with the current character
+                word.push(c);
+                is_space = c.is_whitespace();
+            }
+        }
+
+        // Add the last word if it's not empty
+        if !word.is_empty() {
+            words_splitted.push(word);
+        }
+
+        words_splitted
+    }
+
     /// Wraps a line of text to fit within the available screen width, preserving leading spaces.
     ///
     /// # Arguments
@@ -100,26 +142,28 @@ impl View {
             return vec![];//return vec![line.to_string()];
         }
 
+        let line_splitted = View::split_line_into_parts(line);
+        let mut current_line = if let Some(first_word) = line_splitted.first() {
+            first_word.clone()
+        } else {
+            String::new()
+        };
+
         let mut wrapped_lines = Vec::new();
-
-        // Keep leading spaces
-        let leading_spaces = line.chars().take_while(|c| c.is_whitespace()).count();
-        let mut current_line = " ".repeat(leading_spaces);
-
-        for word in line.split_whitespace() {
-            if current_line.is_empty() {
+        for word in line_splitted.iter().skip(1) {
+            if current_line.chars().count() + word.chars().count() <= available_width {
                 current_line.push_str(word);
-            } else if current_line.chars().count() + 1 + word.chars().count() <= available_width {
-                current_line.push(' '); // TODO: Keep the number of middle whitespaces
-                current_line.push_str(word);
+            } else if !current_line.chars().all(|c| c.is_whitespace()) {
+                wrapped_lines.push(current_line.trim_start().to_string());
+                current_line = word.to_string();
             } else {
-                wrapped_lines.push(current_line);
                 current_line = word.to_string();
             }
         }
 
-        if !current_line.is_empty() {
-            wrapped_lines.push(current_line);
+        // Dont add it if it's remaining whitespace
+        if !current_line.is_empty() && !current_line.chars().all(|c| c.is_whitespace()) {
+            wrapped_lines.push(current_line.trim_start().to_string());
         }
 
         wrapped_lines
@@ -196,8 +240,8 @@ impl View {
     // Parses a line in a preformatted block
     fn parse_peformatted_line(line_content: String, block_width: u16) -> Line<'static> {
         Line::styled(
-        format!("{}{}", line_content, " ".repeat(block_width as usize - line_content.len() + 2)),
-        Style::default().fg(COLOR_FG_ALT_TEXT).bg(COLOR_BG_ALT_TEXT)
+        format!("{}{}", line_content, " ".repeat(block_width as usize - line_content.chars().count() + 2)),
+        Style::default().fg(COLOR_FG_PREFORMATTED_BLOCK).bg(COLOR_BG_PREFORMATTED_BLOCK)
         )
     }
 
@@ -227,7 +271,7 @@ impl View {
         let mut lines = Vec::new();
         let mut link_data: Vec<(String, u16, u16, u16)> = Vec::new();
         let mut current_row: u16 = PADDING_TOP;
-        let mut is_alt_text = false;
+        let mut is_preformatted_block = false;
         let mut peformatted_lines: Vec<String> = Vec::new();
         let mut preformatted_block_width: u16 = 0;
 
@@ -235,12 +279,22 @@ impl View {
             let line = raw_line;
 
             // Wait until tag close
-            if is_alt_text && !line.starts_with("```") {
+            if is_preformatted_block && !line.starts_with("```") {
                 let wrapped_lines = View::wrap_line(line, screen_width);
                 for wrapped_line in wrapped_lines {
                     // Keep the block width of the longest line
-                    if preformatted_block_width < wrapped_line.len() as u16 {
-                        preformatted_block_width = wrapped_line.len() as u16;
+                    let mut line_length_in_chars = wrapped_line.chars().count() as u16;
+                    // Workaround for a Line bug that makes styled Lines not render unicode characters
+                    // correctly (and calculating length correctly). In this case we add more space.
+                    // The text will show slightly incorrectly, but at least it will show all of it.
+                    // TODO: Set a limit to screen_width
+                    if !wrapped_line.is_ascii() {
+                        line_length_in_chars += line_length_in_chars/2; // 50% more
+                    }
+
+
+                    if preformatted_block_width <  line_length_in_chars {
+                        preformatted_block_width = line_length_in_chars;
                     }
 
                     peformatted_lines.push(wrapped_line.clone());
@@ -282,16 +336,18 @@ impl View {
                 }
             // Preformatted block
             } else if line.starts_with("```"){
-                is_alt_text = !is_alt_text;
+                is_preformatted_block = !is_preformatted_block;
 
                 // Closing tag
-                if !is_alt_text {
+                if !is_preformatted_block {
                     for raw_line in &peformatted_lines {
                         lines.push(View::parse_peformatted_line(raw_line.to_string(), preformatted_block_width));
                     }
-
-                    current_row += 1;
                 }
+
+                // Add padding on the start and end
+                lines.push(Line::raw("".to_string()));
+                current_row += 1;
             // List
             } else if line.starts_with("* ") {
                 let line = line.replacen("*", "•", 1);

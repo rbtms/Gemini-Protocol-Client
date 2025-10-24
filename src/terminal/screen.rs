@@ -41,11 +41,11 @@ impl Screen {
 
     /// Retrieves a mutable reference to the view component of the screen.
     /// This allows external code to modify the view state, such as updating links or content.
-    pub fn get_view(&mut self) -> &mut View {
+    pub fn get_mut_view(&mut self) -> &mut View {
         &mut self.view
     }
 
-    pub fn get_url_input(&mut self) -> &mut UrlInput {
+    pub fn get_mut_url_input(&mut self) -> &mut UrlInput {
         &mut self.url_input
     }
 

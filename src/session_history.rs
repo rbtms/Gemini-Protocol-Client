@@ -1,5 +1,19 @@
+pub struct SessionHistoryEntry {
+    url: String,
+    scroll: u16
+}
+
+impl SessionHistoryEntry {
+    pub fn new(url: &str) -> Self {
+        SessionHistoryEntry { url: url.to_string(), scroll: 0 }
+    }
+    pub fn get_url(&self) -> &str { &self.url }
+    pub fn get_scroll(&self) -> u16 { self.scroll }
+    pub fn set_scroll(&mut self, scroll: u16) { self.scroll = scroll; }
+}
+
 pub struct SessionHistory {
-    pub entries: Vec<String>
+    pub entries: Vec<SessionHistoryEntry>
 }
 
 impl SessionHistory {
@@ -11,13 +25,13 @@ impl SessionHistory {
 
     // Add a new URL if it's not the last one added
     pub fn add_url(&mut self, url: &str) {
-        if self.entries.is_empty() || url != self.entries.last().unwrap() {
-            self.entries.push(url.to_string());
+        if self.entries.is_empty() || url != self.entries.last().unwrap().url {
+            self.entries.push(SessionHistoryEntry::new(url));
         }
     }
 
     // Remove last entry and return the previous-to-last
-    pub fn move_previous(&mut self) -> Option<&str> {
+    pub fn move_previous(&mut self) -> Option<&SessionHistoryEntry> {
         // There needs to be at least two entries for it to go back to
         // the previous. Don't remove the first one.
         if self.entries.len() < 2 {
@@ -25,6 +39,12 @@ impl SessionHistory {
         } else {
             self.entries.pop();
             Some(self.entries.last().unwrap())
+        }
+    }
+
+    pub fn set_actual_scroll(&mut self, scroll: u16) {
+        if !self.entries.is_empty() {
+            self.entries.last_mut().unwrap().set_scroll(scroll);
         }
     }
 }

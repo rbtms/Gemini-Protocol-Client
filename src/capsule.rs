@@ -26,9 +26,9 @@ impl Capsule {
     ///
     /// Returns:
     /// - A Capsule struct with the URL and body stringified from the response.
-    pub fn from_response(response: Response) -> Self {
+    pub fn from_response(response: &Response) -> Self {
         Capsule {
-            url: response.url,
+            url: response.url.clone(),
             body:  String::from_utf8(response.body.clone()).unwrap()
         }
     }
