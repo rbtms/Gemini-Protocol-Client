@@ -12,9 +12,9 @@ mod image;
 mod capsule;
 mod constants;
 mod bookmark_manager;
+mod data_directory;
 
 // TODO: 60 errors
-// TODO: log.txt when launching from /usr
 // TODO: Should I be able to connect to the first ones? kennedy.gemi.dev/observatory/known-hosts
 // TODO: I feel like this should not have broken lines on links geminiquickst.art
 // TODO: midnight.pub/posts/2700 for example keeps returning "pattern not found"

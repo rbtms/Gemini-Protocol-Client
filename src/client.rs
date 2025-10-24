@@ -18,18 +18,19 @@ use crate::capsule;
 use capsule::Capsule;
 use crate::constants::*;
 use crate::terminal::generic_form_input::GenericFormInput;
-
+use crate::data_directory;
 
 const MAX_CONNECTION_ATTEMPTS: u16 = 10;
 
 pub fn log(message: &str) {
     let now: chrono::DateTime<chrono::Local> = Local::now();
     let timestamp = now.format("%Y-%m-%d %H:%M:%S").to_string();
+    let path_log_file = data_directory::get_filepath(PATH_LOG_FILE).unwrap();
 
     let mut file = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
-        .open("log.txt")
+        .open(&path_log_file)
         .expect("Failed to open log file");
 
     writeln!(file, "[{}] {}", timestamp, message)

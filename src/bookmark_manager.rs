@@ -3,20 +3,24 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::path::Path;
 use crate::constants::*;
 use crate::capsule::Capsule;
+use crate::data_directory;
 
 pub struct Bookmark {
     pub url: String,
 }
 
 pub struct BookmarkManager {
-    bookmarks: Vec<Bookmark>
+    bookmarks: Vec<Bookmark>,
+    path_bookmark_file: String
 }
 
 impl BookmarkManager {
     // Load bookmarks from a file
     pub fn new() -> Self {
+        let path_bookmark_file = data_directory::get_filepath(PATH_BOOKMARK_FILE).unwrap();
         BookmarkManager {
-            bookmarks: BookmarkManager::read_from_file_or_create(PATH_BOOKMARK_FILE)
+            bookmarks: BookmarkManager::read_from_file_or_create(&path_bookmark_file),
+            path_bookmark_file
         }
     }
 
@@ -72,7 +76,7 @@ impl BookmarkManager {
             .write(true)
             .create(true)
             .truncate(true)
-            .open(PATH_BOOKMARK_FILE)?;
+            .open(&self.path_bookmark_file)?;
 
         for b in &self.bookmarks {
             writeln!(file, "{}", b.url)?;

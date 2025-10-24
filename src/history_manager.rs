@@ -5,20 +5,23 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::io::{Write};
 use crate::history_entry::HistoryEntry;
+use crate::data_directory;
 
 /// A struct to maintain a history of visited URLs.
 ///
 /// Parameters:
 /// - entries: A vector of history entries, each representing a URL visited and a timestamp
 pub struct History {
-    entries: Vec<HistoryEntry>
+    entries: Vec<HistoryEntry>,
+    path_history_file: String
 }
 
 impl History {
     /// Initialize history from file
     pub fn new() -> Self {
-        let entries = Self::read_from_file_or_create(PATH_HISTORY_FILE);
-        History { entries }
+        let path_history_file = data_directory::get_filepath(PATH_HISTORY_FILE).unwrap();
+        let entries = Self::read_from_file_or_create(&path_history_file);
+        History { entries, path_history_file}
     }
 
     /// Load entries from file or create the file if it doesn't exist
@@ -61,7 +64,7 @@ impl History {
             .write(true)
             .truncate(true)
             .create(true)
-            .open(PATH_HISTORY_FILE)
+            .open(&self.path_history_file)
             .unwrap();
 
         for entry in &self.entries {

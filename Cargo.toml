@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 native-tls = "0.2"
+directories-next = "*"
 color-eyre = "*"
 ratatui = "0.29"
 crossterm = "*"
