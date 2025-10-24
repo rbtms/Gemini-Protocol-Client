@@ -1,12 +1,29 @@
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::io::{BufReader, BufRead};
 use native_tls::{TlsStream, TlsConnector};
 use crate::response::Response;
 use crate::url_utils;
+use std::time::Duration;
+use std::net::SocketAddr;
 
 type TlsTcpStream = TlsStream<TcpStream>;
 const PORT_GEMINI: u32 = 1965;
+const TIMEOUT_CONNECTION: Duration = Duration::from_secs(10);
+const TIMEOUT_READ_WRITE: Duration = Duration::from_secs(10);
+
+/// Resolves a hostname and port into a SocketAddr.
+/// Returns the first resolved address or an error if resolution fails.
+/// If no address is found, returns "Unable to resolve address".
+fn resolve_socket_addr(hostname: &str, port: u32) -> Result<SocketAddr, Box<dyn std::error::Error>> {
+    let addr = format!("{}:{}", hostname, port);
+
+    // Resolve the domain to a socket address
+    let mut socket_addrs = addr.to_socket_addrs()?;
+    socket_addrs
+        .next() // Take the first resolved address
+        .ok_or_else(|| "Unable to resolve address".into()) // Ensure there’s at least one address resolved
+}
 
 /// Creates a TLS-secured TCP stream to a given hostname and port.
 ///
@@ -20,24 +37,21 @@ const PORT_GEMINI: u32 = 1965;
 /// Returns:
 /// - A Result containing a TlsTcpStream, or an error if connection or TLS setup fails.
 fn create_stream(hostname: &str, port: u32) -> Result<TlsTcpStream, Box<dyn std::error::Error>> {
-    let addr = format!("{}:{}", hostname, port);
+    let socket_addr = resolve_socket_addr(hostname, port)?;
 
     // Create TCP connection
-    let tcp_stream = TcpStream::connect(&addr)?;
-        //.expect("Failed to connect to server");
+    let tcp_stream = TcpStream::connect_timeout(&socket_addr, TIMEOUT_CONNECTION)?;
+    tcp_stream.set_read_timeout(Some(TIMEOUT_READ_WRITE))?;
+    tcp_stream.set_write_timeout(Some(TIMEOUT_READ_WRITE))?;
 
     // Create TLS connector
     let connector = TlsConnector::builder()
         .min_protocol_version(Some(native_tls::Protocol::Tlsv12))
         .danger_accept_invalid_certs(true)
         .build()?;
-        //.map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-        //.expect("Failed to create TLS connector");
 
     // Perform TLS handshake and return connector
     let stream = connector.connect(hostname, tcp_stream)?;
-        //.map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;;
-        //.expect("TLS handshake failed")
 
     Ok(stream)
 }

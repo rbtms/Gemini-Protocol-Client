@@ -18,7 +18,6 @@ use crate::capsule;
 use capsule::Capsule;
 use crate::constants::*;
 
-// TODO: Timeout errors
 // TODO: 40 errors
 // TODO: 50 errors
 // TODO: 60 errors
