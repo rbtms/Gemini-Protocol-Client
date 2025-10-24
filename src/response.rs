@@ -37,6 +37,14 @@ impl Response {
         Response { url: url.to_string(), status_code, meta, body }
     }
 
+    pub fn get_meta(&self) -> &str {
+        &self.meta
+    }
+
+    pub fn empty() -> Self {
+        Self::new("", 0, String::new(), Vec::new())
+    }
+
     // Creates a fake response for internal connection errors
     pub fn connection_error(url: &str) -> Self {
         Response {
@@ -44,6 +52,15 @@ impl Response {
             status_code: STATUS_CODE_CONNECTION_ERROR,
             meta: String::from("-"),
             body: format!("{STATUS_CODE_CONNECTION_ERROR}: Could not connect to {url}.").as_bytes().to_vec()
+        }
+    }
+
+    pub fn clone(&self) -> Self {
+        Response {
+            url: self.url.clone(),
+            status_code: self.status_code,
+            meta: self.meta.clone(),
+            body: self.body.clone()
         }
     }
 }

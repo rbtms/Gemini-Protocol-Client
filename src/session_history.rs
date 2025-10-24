@@ -42,6 +42,14 @@ impl SessionHistory {
         }
     }
 
+    pub fn get_actual_scroll(&self) -> u16 {
+        if !self.entries.is_empty() {
+            return self.entries.last().unwrap().get_scroll();
+        }
+
+        0
+    }
+
     pub fn set_actual_scroll(&mut self, scroll: u16) {
         if !self.entries.is_empty() {
             self.entries.last_mut().unwrap().set_scroll(scroll);

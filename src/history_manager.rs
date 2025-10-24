@@ -5,6 +5,7 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::io::{Write};
 use crate::history_entry::HistoryEntry;
+use crate::response::Response;
 
 /// A struct to maintain a history of visited URLs.
 ///
@@ -107,6 +108,6 @@ impl History {
             body.push_str(&format!("=> {}\n", url));
         }
 
-        Capsule { url: String::from(URL_CAPSULE_HISTORY), body }
+        Capsule::new(&String::from(URL_CAPSULE_HISTORY), &body, &Response::empty())
     }
 }

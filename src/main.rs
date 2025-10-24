@@ -14,14 +14,11 @@ mod constants;
 mod bookmark_manager;
 
 // TODO: 60 errors
-// TODO: 10 input
 // TODO: log.txt when launching from /usr
 // TODO: Should I be able to connect to the first ones? kennedy.gemi.dev/observatory/known-hosts
 // TODO: I feel like this should not have broken lines on links geminiquickst.art
 // TODO: midnight.pub/posts/2700 for example keeps returning "pattern not found"
 // TODO: Use a logger library
-// TODO: F5
-// TODO: There are a lot of webpages giving 50 and 51 errors when they shouldn't
 // TODO: Cache webpages since they mostly dont change
 
 // Obtain the URL passed as command line argument

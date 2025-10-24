@@ -17,6 +17,7 @@ use crate::image;
 use crate::capsule;
 use capsule::Capsule;
 use crate::constants::*;
+use crate::terminal::generic_form_input::GenericFormInput;
 
 
 const MAX_CONNECTION_ATTEMPTS: u16 = 10;
@@ -36,9 +37,10 @@ pub fn log(message: &str) {
 }
 
 #[derive(PartialEq)]
-enum ClientMode {
-    ViewInput,
-    UrlInput
+enum ClientInputMode {
+    View,
+    Url,
+    Form
 }
 
 pub struct GeminiClient {
@@ -47,7 +49,7 @@ pub struct GeminiClient {
     session_history: SessionHistory,
     bookmark_manager: BookmarkManager,
     actual_capsule: Capsule,
-    mode: ClientMode,
+    mode: ClientInputMode,
     is_quit: bool
 }
 
@@ -60,7 +62,7 @@ impl GeminiClient {
             session_history: SessionHistory::new(),
             bookmark_manager: BookmarkManager::new(),
             actual_capsule: Capsule::empty(),
-            mode: ClientMode::ViewInput,
+            mode: ClientInputMode::View,
             is_quit: false
         }
     }
@@ -116,14 +118,28 @@ impl GeminiClient {
 
                 match status_code {
                     // Input request
-                    10..=11 => Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}")),
+                    10..=11 => {
+                        self.screen.get_mut_url_input().hide();
+                        self.screen.get_mut_form_input().show();
+                        self.screen.get_mut_form_input().set_title(response.get_meta());
+
+                        self.mode = ClientInputMode::Form;
+
+                        // If it goes back, dont go back to the form, but to the page with the form link
+                        self.session_history.move_previous();
+
+                        // Dont change the page, but switch the URL to the requested endpoint
+                        let mut capsule = self.actual_capsule.clone();
+                        capsule.set_url(&response.url);
+                        capsule
+                    }
                     // Success
                     20 => {
                         self.history.add_url(&response.url);
 
                         if meta == "image/jpeg" {
                             image::show_image(&response.body);
-                            Capsule::new(&response.url, "Image Downloaded")
+                            Capsule::new(&response.url, "Image Downloaded", &response)
                         } else {
                             Capsule::from_response(&response)
                         }
@@ -134,20 +150,20 @@ impl GeminiClient {
                             self._navigate_to(&url_utils::concat_url(url, meta), attempts+1);
                             self.actual_capsule.clone()
                         } else {
-                            Capsule::new(&response.url, &format!("{status_code} {meta}: Reached maximum redirect attempts to {url}."))
+                            Capsule::new(&response.url, &format!("{status_code} {meta}: Reached maximum redirect attempts to {url}."), &response)
                         }
                     },
                     // Temporary failure
                     40..=41 => {
-                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
+                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"), &response)
                     },
                     // Permanent failure
                     50..=59 => {
-                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
+                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"), &response)
                     },
                     // Certificate request
                     60..=62 => {
-                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
+                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"), &response)
                     }
                     _ => {
                         Capsule::from_response(&response)
@@ -209,10 +225,14 @@ impl GeminiClient {
                             self.navigate_to_with_scroll(&url, scroll);
                         }
                     },
+                    KeyCode::F(5) => {
+                        let url = self.actual_capsule.get_url().to_string();
+                        self.navigate_to_with_scroll(&url, self.session_history.get_actual_scroll());
+                    },
                     KeyCode::F(6) | KeyCode::Char(':') => {
                         let url_input = self.screen.get_mut_url_input();
                         url_input.toggle_visibility();
-                        self.mode = ClientMode::UrlInput;
+                        self.mode = ClientInputMode::Url;
                     },
                     _ => {}
                 }
@@ -247,30 +267,64 @@ impl GeminiClient {
         };
     }
 
-    pub fn handle_url_input_event(&mut self, event: Event) {
+
+    pub fn handle_generic_form_event(&mut self, event: Event) {
+        let form: &mut dyn GenericFormInput = if self.mode == ClientInputMode::Url {
+            self.screen.get_mut_url_input() as &mut dyn GenericFormInput
+        } else {
+            self.screen.get_mut_form_input() as &mut dyn GenericFormInput
+        };
+
         match event {
             Event::Key(key_event) => {
                 match key_event.code {
-                    KeyCode::Char(c) => self.screen.get_mut_url_input().add_char(c),
-                    KeyCode::Backspace =>  self.screen.get_mut_url_input().remove_prev_char(),
-                    KeyCode::Left => self.screen.get_mut_url_input().move_cursor_left(),
-                    KeyCode::Right => self.screen.get_mut_url_input().move_cursor_right(),
-                    KeyCode::Home => self.screen.get_mut_url_input().move_cursor_start(),
-                    KeyCode::End => self.screen.get_mut_url_input().move_cursor_end(),
-                    KeyCode::Delete => self.screen.get_mut_url_input().remove_next_char(),
+                    KeyCode::Char(c) => form.add_char(c),
+                    KeyCode::Backspace =>  form.remove_prev_char(),
+                    KeyCode::Left => form.move_cursor_left(),
+                    KeyCode::Right => form.move_cursor_right(),
+                    KeyCode::Home => form.move_cursor_start(),
+                    KeyCode::End => form.move_cursor_end(),
+                    KeyCode::Delete => form.remove_next_char(),
                     KeyCode::Enter => {
-                        let url_input = self.screen.get_mut_url_input();
-                        let text = url_input.get_text().to_string();
+                        match self.mode {
+                            ClientInputMode::Url => {
+                                let text = form.get_text().to_string();
+                                form.hide();
 
-                        url_input.toggle_visibility();
-                        self.mode = ClientMode::ViewInput;
-                        self.navigate_to(&text);
-                    }
-                    KeyCode::F(6) | KeyCode::Esc => {
-                        let url_input = self.screen.get_mut_url_input();
-                        url_input.toggle_visibility();
-                        self.mode = ClientMode::ViewInput;
+                                self.mode = ClientInputMode::View;
+                                self.navigate_to(&text);
+                            },
+                            ClientInputMode::Form => {
+                                let text = form.get_text().to_string();
+                                form.hide();
+
+                                self.mode = ClientInputMode::View;
+                                let queried_url = format!("{}?{}", self.actual_capsule.get_url(), text);
+                                self.navigate_to(&queried_url);
+                            },
+                            _ => {}
+                        }
                     },
+                    KeyCode::F(5) => {
+                        let url = self.actual_capsule.get_url().to_string();
+                        self.navigate_to_with_scroll(&url, self.session_history.get_actual_scroll());
+                    },
+                    KeyCode::F(6) => {
+                        form.hide();
+
+                        if self.mode == ClientInputMode::Form {
+                            let url_input = self.screen.get_mut_url_input();
+                            url_input.toggle_visibility();
+
+                            self.mode = ClientInputMode::Url;
+                        } else {
+                            self.mode = ClientInputMode::View;
+                        }
+                    },
+                    KeyCode::Esc => {
+                        form.hide();
+                        self.mode = ClientInputMode::View;
+                    }
                     _ => {}
                 }
             },
@@ -285,8 +339,9 @@ impl GeminiClient {
     pub fn event_loop(&mut self) {
         let event = event::read().unwrap();
         match self.mode {
-            ClientMode::ViewInput => self.handle_view_event(event),
-            ClientMode::UrlInput  => self.handle_url_input_event(event)
+            ClientInputMode::View  => self.handle_view_event(event),
+            ClientInputMode::Url   => self.handle_generic_form_event(event),
+            ClientInputMode::Form  => self.handle_generic_form_event(event),
         }
     }
 

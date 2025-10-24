@@ -1,5 +1,8 @@
 use ratatui::{
-    prelude::*, style::Style, text::{Span, Text}, widgets::{Block, Padding, Paragraph, Wrap}
+    prelude::*,
+    style::Style,
+    text::{Span, Text},
+    widgets::{Block, Padding, Paragraph, Wrap}
 };
 use crate::terminal::view_link::ViewLink;
 

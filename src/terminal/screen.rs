@@ -4,10 +4,12 @@ use ratatui::{DefaultTerminal, Frame};
 use ratatui::layout::Rect;
 use crossterm::event::{EnableMouseCapture, DisableMouseCapture};
 use crate::capsule::Capsule;
+use crate::terminal::generic_form_input::GenericFormInput;
 use crate::url_utils;
 use crate::terminal::view::View;
 use crate::terminal::view_link::ViewLink;
 use crate::terminal::url_input::UrlInput;
+use crate::terminal::form_input::FormInput;
 
 const HEIGHT_URL_INPUT: u16 = 3;
 
@@ -15,7 +17,8 @@ pub struct Screen {
     view: View,
     terminal: DefaultTerminal,
     stdout: std::io::Stdout,
-    url_input: UrlInput
+    url_input: UrlInput,
+    form_input: FormInput
 }
 
 impl Screen {
@@ -28,7 +31,8 @@ impl Screen {
             view: View::new(),
             terminal: Screen::get_terminal(),
             stdout,
-            url_input: UrlInput::new()
+            url_input: UrlInput::new(),
+            form_input: FormInput::new()
         }
     }
 
@@ -49,6 +53,10 @@ impl Screen {
         &mut self.url_input
     }
 
+    pub fn get_mut_form_input(&mut self) -> &mut FormInput {
+        &mut self.form_input
+    }
+
     /// Renders the current state of the screen based on the provided capsule data.
     /// Parses the body content and links from the capsule, then renders them
     ///
@@ -56,12 +64,10 @@ impl Screen {
     /// - capsule: A reference to the capsule containing the body content and URL.
     pub fn draw(&mut self, capsule: &Capsule) {
         self.view.empty_links();
-        let url_input = &self.url_input;
 
         self.terminal.draw(|frame: &mut Frame| {
             let total_area = frame.area();
             let (view_widget, links) = self.view.build(&capsule.body, total_area.width);
-            let url_input_widget = self.url_input.build();
 
             // Add found urls
             for (partial_url, row, col_start, col_end) in links {
@@ -73,12 +79,19 @@ impl Screen {
             }
 
             // Render widgets
-            if url_input.is_visible() && total_area.height > HEIGHT_URL_INPUT {
+            if (self.url_input.is_visible() || self.form_input.is_visible()) && total_area.height > HEIGHT_URL_INPUT {
+                let generic_form_widget = if self.url_input.is_visible() {
+                    self.url_input.build()
+
+                } else {
+                    self.form_input.build()
+                };
+
                 let view_area = Rect::new(0, 0, total_area.width, total_area.height-HEIGHT_URL_INPUT);
-                let url_input_area = Rect::new(0, total_area.height-HEIGHT_URL_INPUT, total_area.width, HEIGHT_URL_INPUT);
+                let generic_input_area = Rect::new(0, total_area.height-HEIGHT_URL_INPUT, total_area.width, HEIGHT_URL_INPUT);
 
                 frame.render_widget(view_widget, view_area);
-                frame.render_widget(url_input_widget, url_input_area);
+                frame.render_widget(generic_form_widget, generic_input_area);
             } else {
                 frame.render_widget(view_widget, total_area);
             }
