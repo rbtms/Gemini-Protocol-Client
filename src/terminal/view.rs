@@ -1,8 +1,5 @@
 use ratatui::{
-    prelude::*,
-    style::{Style},
-    text::{Text, Span},
-    widgets::{Block, Paragraph, Padding, Wrap}
+    prelude::*, style::Style, text::{Span, Text}, widgets::{Block, Padding, Paragraph, Wrap}
 };
 use crate::terminal::view_link::ViewLink;
 
@@ -12,6 +9,14 @@ const PADDING_TOP: u16 = 2;
 const PADDING_BOTTOM: u16 = 0;
 const SCROLL_LINES: u16 = 3; // Number of line skipped by scrolling
 const SCROLL_PAGE_SIZE: u16 = 20; // Number of lines skipped when skipping pages
+
+const COLOR_H1: Color           = Color::Green;
+const COLOR_H2: Color           = Color::Yellow;
+const COLOR_H3: Color           = Color::Red;
+const COLOR_LINKS: Color        = Color::Blue;
+const COLOR_FG_ALT_TEXT: Color  = Color::Black;
+const COLOR_BG_ALT_TEXT: Color  = Color::White;
+const COLOR_QUOTES:Color        = Color::Magenta;
 
 pub struct View {
     links: Vec<ViewLink>,
@@ -92,21 +97,20 @@ impl View {
     fn wrap_line(line: &str, screen_width: u16) -> Vec<String> {
         let available_width = screen_width.saturating_sub(PADDING_LEFT + PADDING_RIGHT) as usize;
         if available_width == 0 {
-            return vec![line.to_string()];
+            return vec![];//return vec![line.to_string()];
         }
 
-        // Count leading spaces
-        let leading_spaces = line.chars().take_while(|c| c.is_whitespace()).count();
-        let trimmed_line = line.trim_start();
-
         let mut wrapped_lines = Vec::new();
+
+        // Keep leading spaces
+        let leading_spaces = line.chars().take_while(|c| c.is_whitespace()).count();
         let mut current_line = " ".repeat(leading_spaces);
 
-        for word in trimmed_line.split_whitespace() {
+        for word in line.split_whitespace() {
             if current_line.is_empty() {
                 current_line.push_str(word);
             } else if current_line.chars().count() + 1 + word.chars().count() <= available_width {
-                current_line.push(' ');
+                current_line.push(' '); // TODO: Keep the number of middle whitespaces
                 current_line.push_str(word);
             } else {
                 wrapped_lines.push(current_line);
@@ -128,9 +132,10 @@ impl View {
     /// - color: The Color enum to apply to the header text.
     ///
     /// Returns a Line<'static> with the header styled appropriately.
-    fn parse_header(line: String, color: Color) -> Line<'static> {
+    fn parse_header(line: &str, color: Color) -> Line<'static> {
+        let line = line.trim_start_matches('#');
         Line::from(Span::styled(
-        line[2..].to_string(),
+        line[1..].to_string(),
         Style::default()
             .fg(color)
             .add_modifier(Modifier::BOLD),
@@ -155,16 +160,19 @@ impl View {
         let mut lines = Vec::new();
         let mut spans = Vec::new();
 
+        // Split parts of the link
         let rest = line[2..].trim();
         let mut parts = rest.splitn(2, char::is_whitespace);
         let url = parts.next().unwrap_or("").to_string();
         let desc = parts.next().unwrap_or("").trim().to_string();
 
+        // Stylize the link
         spans.push(Span::styled(
             url.clone(),
-            Style::default().fg(Color::Blue),
+            Style::default().fg(COLOR_LINKS),
         ));
 
+        // Add the description along the link if there is one
         if !desc.is_empty() {
             let desc_lines = View::wrap_line(&format!("{}{}", " ".repeat(url.len()+4), desc), screen_width);
 
@@ -177,12 +185,33 @@ impl View {
             for _line in desc_lines[1..].iter() {
                 lines.push(Line::raw(_line.clone()));
             }
+        // Otherwise push only the URL
         } else {
-            // Push only the URL
             lines.push(Line::from(spans));
         }
 
         (lines, url)
+    }
+
+    // Parses a line in a preformatted block
+    fn parse_peformatted_line(line_content: String, block_width: u16) -> Line<'static> {
+        Line::styled(
+        format!("{}{}", line_content, " ".repeat(block_width as usize - line_content.len() + 2)),
+        Style::default().fg(COLOR_FG_ALT_TEXT).bg(COLOR_BG_ALT_TEXT)
+        )
+    }
+
+    fn push_styled_lines_to(line: &str, lines_buf: &mut Vec<Line>, screen_width: u16, style_func: Box<dyn Fn(&str) -> Line<'static>>) -> u16 {
+        let mut rows = 0;
+
+        let wrapped_lines = View::wrap_line(line, screen_width);
+
+        for _line in wrapped_lines {
+            lines_buf.push(style_func(&_line));
+            rows += 1;
+        }
+
+        rows
     }
 
     /// Constructs a `Paragraph` widget and collects link data from the markup content.
@@ -198,32 +227,41 @@ impl View {
         let mut lines = Vec::new();
         let mut link_data: Vec<(String, u16, u16, u16)> = Vec::new();
         let mut current_row: u16 = PADDING_TOP;
+        let mut is_alt_text = false;
+        let mut peformatted_lines: Vec<String> = Vec::new();
+        let mut preformatted_block_width: u16 = 0;
 
         for raw_line in content.lines() {
-            //let line = raw_line.trim(); // Should I?
             let line = raw_line;
+
+            // Wait until tag close
+            if is_alt_text && !line.starts_with("```") {
+                let wrapped_lines = View::wrap_line(line, screen_width);
+                for wrapped_line in wrapped_lines {
+                    // Keep the block width of the longest line
+                    if preformatted_block_width < wrapped_line.len() as u16 {
+                        preformatted_block_width = wrapped_line.len() as u16;
+                    }
+
+                    peformatted_lines.push(wrapped_line.clone());
+                    current_row += 1;
+                }
+
+                continue;
+            }
 
             // Replace #
             if line.starts_with("# ") {
-                let wrapped_lines = View::wrap_line(line, screen_width);
-                for _line in wrapped_lines {
-                    lines.push(View::parse_header(_line.to_string(), Color::Green));
-                    current_row += 1;
-                }
+                current_row += View::push_styled_lines_to(line, &mut lines, screen_width,
+                    Box::new(|l: &str| View::parse_header(l, COLOR_H1)));
             // Replace ##
             } else if line.starts_with("## ") {
-                let wrapped_lines = View::wrap_line(line, screen_width);
-                for _line in wrapped_lines {
-                    lines.push(View::parse_header(_line.to_string(), Color::Yellow));
-                    current_row += 1;
-                }
+                current_row += View::push_styled_lines_to(line, &mut lines, screen_width,
+                    Box::new(|l: &str| View::parse_header(l, COLOR_H2)));
             // Replace ###
             } else if line.starts_with("### ") {
-                let wrapped_lines = View::wrap_line(line, screen_width);
-                for _line in wrapped_lines {
-                    lines.push(View::parse_header(_line.to_string(), Color::Red));
-                    current_row += 1;
-                }
+                current_row += View::push_styled_lines_to(line, &mut lines, screen_width,
+                    Box::new(|l: &str| View::parse_header(l, COLOR_H3)));
             // Replace links
             } else if line.starts_with("=>") {
                 let (wrapped_lines, url) = View::parse_gemini_link(line.to_string(), screen_width);
@@ -242,32 +280,44 @@ impl View {
                     lines.push(_line);
                     current_row += 1;
                 }
-/* TODO
-            } else if line.starts_with("```"){ // Alt text
-            } else if line.starts_with("* ") { // List
+            // Preformatted block
+            } else if line.starts_with("```"){
+                is_alt_text = !is_alt_text;
 
-            } else if line.starts_with(">") { // Quote lines
-*/
+                // Closing tag
+                if !is_alt_text {
+                    for raw_line in &peformatted_lines {
+                        lines.push(View::parse_peformatted_line(raw_line.to_string(), preformatted_block_width));
+                    }
+
+                    current_row += 1;
+                }
+            // List
+            } else if line.starts_with("* ") {
+                let line = line.replacen("*", "•", 1);
+
+                current_row += View::push_styled_lines_to(&line, &mut lines, screen_width,
+                    Box::new(|l: &str| Line::raw(l.to_string())));
+            // Quote lines
+            } else if line.starts_with(">") {
+                current_row += View::push_styled_lines_to(line, &mut lines, screen_width,
+                    Box::new(|l: &str| Line::styled(l.to_string(), Style::default().fg(COLOR_QUOTES))));
             // Leave spacing
             } else if line.is_empty() {
                 lines.push(Line::raw("".to_string()));
                 current_row += 1;
             } else {
-                let wrapped_lines = View::wrap_line(line, screen_width);
-                for _line in wrapped_lines {
-                    lines.push(Line::raw(_line.to_string()));
-                    current_row += 1;
-                }
+                current_row += View::push_styled_lines_to(line, &mut lines, screen_width,
+                    Box::new(|l: &str| Line::raw(l.to_string())));
             }
         }
 
         let paragraph = Paragraph::new(Text::from(lines))
             .block(
                 Block::default()
-                    //.borders(Borders::ALL)
                     .padding(Padding::new(PADDING_LEFT, PADDING_RIGHT, PADDING_TOP, PADDING_BOTTOM))
             )
-            .wrap(Wrap { trim: true })
+            .wrap(Wrap { trim: false })
             .scroll((self.scroll, 0));
 
         self.total_lines = current_row;

@@ -19,12 +19,6 @@ use capsule::Capsule;
 use crate::constants::*;
 
 
-// TODO: 40 errors
-// TODO: 50 errors
-// TODO: 60 errors
-// TODO: 10 input
-// TODO: log.txt when launching from /usr
-
 const MAX_CONNECTION_ATTEMPTS: u16 = 10;
 
 pub fn log(message: &str) {
