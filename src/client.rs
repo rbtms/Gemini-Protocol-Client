@@ -139,7 +139,7 @@ impl GeminiClient {
 
                         if meta == "image/jpeg" {
                             image::show_image(&response.body);
-                            Capsule::new(&response.url, "Image Downloaded", &response)
+                            Capsule::new(&response.url, "Image Downloaded")
                         } else {
                             Capsule::from_response(&response)
                         }
@@ -150,20 +150,20 @@ impl GeminiClient {
                             self._navigate_to(&url_utils::concat_url(url, meta), attempts+1);
                             self.actual_capsule.clone()
                         } else {
-                            Capsule::new(&response.url, &format!("{status_code} {meta}: Reached maximum redirect attempts to {url}."), &response)
+                            Capsule::new(&response.url, &format!("{status_code} {meta}: Reached maximum redirect attempts to {url}."))
                         }
                     },
                     // Temporary failure
                     40..=41 => {
-                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"), &response)
+                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
                     },
                     // Permanent failure
                     50..=59 => {
-                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"), &response)
+                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
                     },
                     // Certificate request
                     60..=62 => {
-                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"), &response)
+                        Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
                     }
                     _ => {
                         Capsule::from_response(&response)

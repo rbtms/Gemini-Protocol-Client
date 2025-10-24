@@ -3,7 +3,6 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::path::Path;
 use crate::constants::*;
 use crate::capsule::Capsule;
-use crate::response::Response;
 
 pub struct Bookmark {
     pub url: String,
@@ -96,6 +95,6 @@ impl BookmarkManager {
             body.push_str(&format!("=> {}\n", url))
         }
 
-        Capsule::new(&String::from(URL_CAPSULE_BOOKMARKS), &body, &Response::empty())
+        Capsule::new(&String::from(URL_CAPSULE_BOOKMARKS), &body)
     }
 }

@@ -4,13 +4,12 @@ use crate::response::Response;
 #[derive(Debug)]
 pub struct Capsule {
     pub url: String, // TODO: Remove pub visibility
-    pub body: String,
-    pub response: Response
+    pub body: String
 }
 
 impl Capsule {
-    pub fn new(url: &str, body: &str, response: &Response) -> Self {
-        Capsule { url: url.to_string(), body: body.to_string(), response: response.clone() }
+    pub fn new(url: &str, body: &str) -> Self {
+        Capsule { url: url.to_string(), body: body.to_string() }
     }
 
     pub fn set_url(&mut self, url: &str) {
@@ -23,7 +22,7 @@ impl Capsule {
 
     // Creates an empty capsule
     pub fn empty() -> Self {
-        Capsule { url: String::new(), body: String::new(), response: Response::empty() }
+        Capsule { url: String::new(), body: String::new() }
     }
 
     /// Creates a Capsule from a Response struct.
@@ -38,13 +37,12 @@ impl Capsule {
     pub fn from_response(response: &Response) -> Self {
         Capsule {
             url: response.url.clone(),
-            body:  String::from_utf8(response.body.clone()).unwrap(),
-            response: response.clone()
+            body:  String::from_utf8(response.body.clone()).unwrap()
         }
     }
 
     /// Creates a copy of the Capsule.
     pub fn clone(&self) -> Self {
-        Capsule::new(&self.url, &self.body, &self.response)
+        Capsule::new(&self.url, &self.body)
     }
 }
