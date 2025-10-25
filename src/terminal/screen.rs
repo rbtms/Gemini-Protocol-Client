@@ -57,6 +57,18 @@ impl Screen {
         &mut self.form_input
     }
 
+    fn remove_port(s: &str) -> String {
+        // Remove port on URLs. Some addresses add it.
+        if s.ends_with(":1965/") {
+            s.strip_suffix(":1965/").unwrap().trim().to_string()
+
+        } else if s.ends_with(":1965") {
+            s.strip_suffix(":1965").unwrap().trim().to_string()
+        } else {
+            s.to_string()
+        }
+    }
+
     /// Renders the current state of the screen based on the provided capsule data.
     /// Parses the body content and links from the capsule, then renders them
     ///
@@ -79,6 +91,8 @@ impl Screen {
                         url = url_utils::concat_url(&capsule.url, &partial_url);
                     }
                 }
+
+                url = Screen::remove_port(&url);
                 self.view.add_link(ViewLink::new(url, row, col_start, col_end ));
             }
 
