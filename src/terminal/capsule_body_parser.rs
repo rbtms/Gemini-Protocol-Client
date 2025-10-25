@@ -226,7 +226,7 @@ impl CapsuleBodyParser {
             // List
             } else if line.starts_with("* ") {
                 // Remove *
-                let wrapped_lines = self.wrap_line(&line[2..]);
+                let wrapped_lines = self.wrap_line(line.strip_prefix("* ").unwrap().trim_start());
 
                 self.elements.push(ParsedElement::ListElementStart(wrapped_lines[0].to_string()));
                 current_row += 1;
@@ -238,7 +238,7 @@ impl CapsuleBodyParser {
             // Quote lines
             } else if line.starts_with(">") {
                 // Remove >
-                let wrapped_lines = self.wrap_line(&line[1..].trim_start());
+                let wrapped_lines = self.wrap_line(line.strip_prefix('>').unwrap().trim_start());
 
                 self.elements.push(ParsedElement::QuoteStart(wrapped_lines[0].to_string()));
                 current_row += 1;
@@ -252,7 +252,7 @@ impl CapsuleBodyParser {
                 self.elements.push(ParsedElement::Normal(String::new()));
                 current_row += 1;
             } else {
-                let wrapped_lines = self.wrap_line(&line);
+                let wrapped_lines = self.wrap_line(line);
 
                 for wrapped_line in wrapped_lines {
                     self.elements.push(ParsedElement::Normal(wrapped_line.to_string()));

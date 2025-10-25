@@ -2,7 +2,6 @@ use crate::capsule::Capsule;
 use crate::constants::*;
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, BufReader};
-use std::path::Path;
 use std::io::{Write};
 use crate::history_entry::HistoryEntry;
 use crate::data_directory;
@@ -27,15 +26,7 @@ impl History {
     /// Load entries from file or create the file if it doesn't exist
     fn read_from_file_or_create(filepath: &str) -> Vec<HistoryEntry> {
         let mut entries = Vec::new();
-
-        if !Path::new(filepath).exists() {
-            OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .open(filepath)
-                .unwrap();
-        }
+        data_directory::create_if_doesnt_exit(filepath);
 
         if let Ok(file) = fs::File::open(filepath) {
             for line in BufReader::new(file).lines().map_while(Result::ok) {

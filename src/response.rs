@@ -42,12 +42,18 @@ impl Response {
     }
 
     // Creates a fake response for internal connection errors
-    pub fn connection_error(url: &str) -> Self {
+    pub fn connection_error(url: &str, err: &dyn std::error::Error) -> Self {
+        let body_str = format!(
+            "Error: Could not connect to {url}\n{err}",
+            url = url,
+            err = err
+        );
+
         Response {
             url: url.to_string(),
             status_code: STATUS_CODE_CONNECTION_ERROR,
-            meta: String::from("-"),
-            body: format!("{STATUS_CODE_CONNECTION_ERROR}: Could not connect to {url}").as_bytes().to_vec()
+            meta: "-".to_string(),
+            body: body_str.as_bytes().to_vec(),
         }
     }
 }

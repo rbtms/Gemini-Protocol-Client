@@ -1,11 +1,13 @@
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::io::{BufReader, BufRead};
-use native_tls::{TlsStream, TlsConnector};
-use crate::response::Response;
-use crate::url_utils;
+use native_tls::{TlsConnector, TlsStream};
 use std::time::Duration;
 use std::net::SocketAddr;
+use crate::response::Response;
+use crate::url_utils;
+
+use crate::certificate_manager::CertificateManager;
 
 type TlsTcpStream = TlsStream<TcpStream>;
 const PORT_GEMINI: u32 = 1965;
@@ -53,7 +55,17 @@ fn create_stream(hostname: &str, port: u32) -> Result<TlsTcpStream, Box<dyn std:
     // Perform TLS handshake and return connector
     let stream = connector.connect(hostname, tcp_stream)?;
 
-    Ok(stream)
+    // Save certificate
+    let cert = stream.peer_certificate()?.ok_or("No peer certificate.")?;
+
+    let mut cert_manager = CertificateManager::new();
+    let is_trusted = cert_manager.add_or_check(hostname, cert)?;
+
+    if is_trusted {
+        Ok(stream)
+    } else {
+        Err(format!("Certificate mismatch for host {hostname}").into())
+    }
 }
 
 /// Sends a Gemini HTTP request to the server over a TLS-secured stream.

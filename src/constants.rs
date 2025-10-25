@@ -8,3 +8,4 @@ pub const URL_CAPSULE_BOOKMARKS: &str = "capsule:bookmarks";
 pub const PATH_LOG_FILE: &str = "log.txt";
 pub const PATH_HISTORY_FILE: &str = "history.txt";
 pub const PATH_BOOKMARK_FILE: &str = "bookmarks.txt";
+pub const PATH_KNOWN_HOSTS_FILE: &str = "known_hosts";

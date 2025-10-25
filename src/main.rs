@@ -2,6 +2,7 @@ use std::env;
 mod client;
 use client::GeminiClient;
 mod tls_client;
+mod certificate_manager;
 mod response;
 mod terminal;
 mod url_utils;

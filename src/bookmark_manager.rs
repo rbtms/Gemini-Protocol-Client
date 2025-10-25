@@ -1,6 +1,5 @@
 use std::fs::{self, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
-use std::path::Path;
 use crate::constants::*;
 use crate::capsule::Capsule;
 use crate::data_directory;
@@ -26,16 +25,7 @@ impl BookmarkManager {
 
     fn read_from_file_or_create(filepath: &str) -> Vec<Bookmark> {
         let mut bookmarks: Vec<Bookmark> = Vec::new();
-
-        // Ensure the file exists. Otherwise, create it
-        if !Path::new(filepath).exists() {
-            OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .open(filepath)
-                .unwrap();
-        }
+        data_directory::create_if_doesnt_exit(filepath);
 
         let file = fs::File::open(filepath).unwrap();
         for line in BufReader::new(file).lines() {

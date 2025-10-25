@@ -85,9 +85,9 @@ impl GeminiClient {
     /// - A Response object containing the status code, URL, and metadata.
     fn get_page(url: &str) -> Response {
         let response_result = tls_client::get_page(url);
-        let response = response_result.unwrap_or(
-            Response::connection_error(url)
-        );
+        let response = response_result.unwrap_or_else(|err| {
+            Response::connection_error(url, &*err)
+        });
 
         log(&format!("{url} -> {} {:?}", response.status_code, response.meta));
         response

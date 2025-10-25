@@ -3,6 +3,8 @@ use directories_next::BaseDirs;
 use std::fs::{self};
 use std::io::{self};
 use std::path::{PathBuf};
+use std::path::Path;
+use std::fs::{OpenOptions};
 
 const DIRECTORY_NAME: &str = "gemini";
 
@@ -26,4 +28,17 @@ pub fn get_filepath(filename: &str) -> io::Result<String> {
     let dir = get_or_create_data_directory()?;
     let full_path: PathBuf = [dir.as_str(), filename].iter().collect();
     Ok(full_path.to_string_lossy().into_owned())
+}
+
+// Helper that creates a file if it doesnt exist. The filename
+// is a full path and expected to be obtained from get_filepath
+pub fn create_if_doesnt_exit(filepath: &str) {
+    if !Path::new(filepath).exists() {
+        OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(filepath)
+            .unwrap();
+    }
 }
