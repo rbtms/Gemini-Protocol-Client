@@ -127,6 +127,15 @@ impl View {
         ])
     }
 
+    pub fn create_quote(line: &str) -> Line<'static> {
+        Line::from(Span::styled(
+        line.to_string(),
+        Style::default()
+            .fg(COLOR_QUOTES)
+            .add_modifier(Modifier::ITALIC)
+        ))
+    }
+
     /// Constructs a `Paragraph` widget and collects link data from the markup content.
     ///
     /// # Arguments
@@ -157,8 +166,8 @@ impl View {
                     lines.push(Line::raw(line.to_string()));
                 },
                 ParsedLine::ListElementContinuation(line) => lines.push(Line::raw(line.to_string())),
-                ParsedLine::QuoteStart(line) => lines.push(View::create_bold_line(line, COLOR_QUOTES)),
-                ParsedLine::QuoteContinuation(line) => lines.push(View::create_bold_line(line, COLOR_QUOTES))
+                ParsedLine::QuoteStart(line) => lines.push(View::create_quote(line)),
+                ParsedLine::QuoteContinuation(line) => lines.push(View::create_quote(line))
             }
         }
 

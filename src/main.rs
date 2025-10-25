@@ -17,7 +17,7 @@ mod data_directory;
 
 // TODO: 60 status code
 // TODO: Make F5 flush the screen
-// TODO: Remove :1965 and :1965/ at the end of URLs
+// TODO: Remove :1965 and :1965/ in the middle of URLs
 
 const DEFAULT_URL: &str = "geminiprotocol.net";
 

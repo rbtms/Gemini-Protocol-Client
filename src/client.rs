@@ -285,7 +285,6 @@ impl GeminiClient {
         };
     }
 
-
     pub fn handle_generic_form_event(&mut self, event: Event) {
         let form: &mut dyn GenericFormInput = if self.mode == ClientInputMode::Url {
             self.screen.get_mut_url_input() as &mut dyn GenericFormInput
