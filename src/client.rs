@@ -111,6 +111,9 @@ impl GeminiClient {
             url
         };
 
+        self.screen.get_mut_view().empty_links();
+        self.screen.get_mut_url_input().set_text(url);
+
         // Check if the last page is cached and if so, retrieve it
         if use_cache
             && let Some(capsule) = self.session_history.get_capsule_cached(url) {
@@ -119,9 +122,6 @@ impl GeminiClient {
         }
 
         self.history.add_url(url);
-        self.screen.get_mut_view().empty_links();
-        self.screen.get_mut_url_input().set_text(url);
-
         self.actual_capsule = match url {
             URL_CAPSULE_HISTORY => self.history.to_capsule(),
             URL_CAPSULE_BOOKMARKS => self.bookmark_manager.to_capsule(),

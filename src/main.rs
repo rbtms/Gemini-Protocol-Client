@@ -16,6 +16,7 @@ mod bookmark_manager;
 mod data_directory;
 
 // TODO: 60 status code
+// TODO: Make F5 flush the screen
 
 const DEFAULT_URL: &str = "geminiprotocol.net";
 
