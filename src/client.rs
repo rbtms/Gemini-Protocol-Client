@@ -93,17 +93,17 @@ impl GeminiClient {
         response
     }
 
-    pub fn navigate_to(&mut self, url: &str) {
-        self._navigate_to(url, 0);
+    pub fn navigate_to(&mut self, url: &str, use_cache: bool) {
+        self._navigate_to(url, 0, use_cache);
         self.screen.get_mut_view().scroll_start();
     }
 
-    pub fn navigate_to_with_scroll(&mut self, url: &str, scroll: u16) {
-        self._navigate_to(url, 0);
+    pub fn navigate_to_with_scroll(&mut self, url: &str, scroll: u16, use_cache: bool) {
+        self._navigate_to(url, 0, use_cache);
         self.screen.get_mut_view().set_scroll(scroll);
     }
 
-    fn _navigate_to(&mut self, url: &str, attempts: u16) {
+    fn _navigate_to(&mut self, url: &str, attempts: u16, use_cache: bool) {
         // Remove protocol
         let url = if url.starts_with("gemini://") {
             url.strip_prefix("gemini://").unwrap()
@@ -111,8 +111,14 @@ impl GeminiClient {
             url
         };
 
+        // Check if the last page is cached and if so, retrieve it
+        if use_cache
+            && let Some(capsule) = self.session_history.get_capsule_cached(url) {
+                self.actual_capsule = capsule.clone();
+                return;
+        }
+
         self.history.add_url(url);
-        self.session_history.add_url(url);
         self.screen.get_mut_view().empty_links();
         self.screen.get_mut_url_input().set_text(url);
 
@@ -156,10 +162,10 @@ impl GeminiClient {
                     // Redirection
                     30..=31 => {
                         if attempts < MAX_CONNECTION_ATTEMPTS {
-                            self._navigate_to(&url_utils::concat_url(url, meta), attempts+1);
+                            self._navigate_to(&url_utils::concat_url(url, meta), attempts+1, false);
                             self.actual_capsule.clone()
                         } else {
-                            Capsule::new(&response.url, &format!("{status_code} {meta}: Reached maximum redirect attempts to {url}."))
+                            Capsule::new(&response.url, &format!("{status_code} {meta}: Reached maximum redirect attempts to {url}"))
                         }
                     },
                     // Temporary failure
@@ -179,7 +185,9 @@ impl GeminiClient {
                     }
                 }
             }
-        }
+        };
+
+        self.session_history.add_url(url, &self.actual_capsule);
     }
 
     fn set_session_scroll(&mut self, scroll: u16) {
@@ -192,8 +200,8 @@ impl GeminiClient {
                 match key_event.code {
                     KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc =>
                         self.is_quit = true,
-                    KeyCode::Char('h') | KeyCode::Char('H') => self.navigate_to(URL_CAPSULE_HISTORY),
-                    KeyCode::Char('b') | KeyCode::Char('B') => self.navigate_to(URL_CAPSULE_BOOKMARKS),
+                    KeyCode::Char('h') | KeyCode::Char('H') => self.navigate_to(URL_CAPSULE_HISTORY, false),
+                    KeyCode::Char('b') | KeyCode::Char('B') => self.navigate_to(URL_CAPSULE_BOOKMARKS, false),
                     KeyCode::Char('d') | KeyCode::Char('D') => {
                         let url = &self.actual_capsule.url;
 
@@ -231,12 +239,13 @@ impl GeminiClient {
                         if let Some(entry) = self.session_history.move_previous() {
                             let url = entry.get_url().to_string();
                             let scroll = entry.get_scroll();
-                            self.navigate_to_with_scroll(&url, scroll);
+                            self.navigate_to_with_scroll(&url, scroll, true);
                         }
                     },
                     KeyCode::F(5) => {
                         let url = self.actual_capsule.get_url().to_string();
-                        self.navigate_to_with_scroll(&url, self.session_history.get_actual_scroll());
+                        // Refresh cache on F5
+                        self.navigate_to_with_scroll(&url, self.session_history.get_actual_scroll(), false);
                     },
                     KeyCode::F(6) | KeyCode::Char(':') => {
                         let url_input = self.screen.get_mut_url_input();
@@ -269,7 +278,7 @@ impl GeminiClient {
                 let url_option = self.screen.get_mut_view().get_link_from_coord(row, col);
 
                 if let Some(url) = url_option {
-                    self.navigate_to(&url);
+                    self.navigate_to(&url,false);
                 }
             },
             _ => {}
@@ -301,7 +310,7 @@ impl GeminiClient {
                                 form.hide();
 
                                 self.mode = ClientInputMode::View;
-                                self.navigate_to(&text);
+                                self.navigate_to(&text, false);
                             },
                             ClientInputMode::Form => {
                                 let text = form.get_text().to_string();
@@ -309,14 +318,10 @@ impl GeminiClient {
 
                                 self.mode = ClientInputMode::View;
                                 let queried_url = format!("{}?{}", self.actual_capsule.get_url(), text);
-                                self.navigate_to(&queried_url);
+                                self.navigate_to(&queried_url, false);
                             },
                             _ => {}
                         }
-                    },
-                    KeyCode::F(5) => {
-                        let url = self.actual_capsule.get_url().to_string();
-                        self.navigate_to_with_scroll(&url, self.session_history.get_actual_scroll());
                     },
                     KeyCode::F(6) => {
                         form.hide();

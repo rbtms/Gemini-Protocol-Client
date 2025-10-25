@@ -1,11 +1,14 @@
+use crate::capsule::Capsule;
+
 pub struct SessionHistoryEntry {
     url: String,
-    scroll: u16
+    scroll: u16,
+    cached_capsule: Capsule
 }
 
 impl SessionHistoryEntry {
-    pub fn new(url: &str) -> Self {
-        SessionHistoryEntry { url: url.to_string(), scroll: 0 }
+    pub fn new(url: &str, capsule: &Capsule) -> Self {
+        SessionHistoryEntry { url: url.to_string(), scroll: 0, cached_capsule: capsule.clone() }
     }
     pub fn get_url(&self) -> &str { &self.url }
     pub fn get_scroll(&self) -> u16 { self.scroll }
@@ -24,9 +27,9 @@ impl SessionHistory {
     }
 
     // Add a new URL if it's not the last one added
-    pub fn add_url(&mut self, url: &str) {
+    pub fn add_url(&mut self, url: &str, capsule: &Capsule) {
         if self.entries.is_empty() || url != self.entries.last().unwrap().url {
-            self.entries.push(SessionHistoryEntry::new(url));
+            self.entries.push(SessionHistoryEntry::new(url, capsule));
         }
     }
 
@@ -40,6 +43,16 @@ impl SessionHistory {
             self.entries.pop();
             Some(self.entries.last().unwrap())
         }
+    }
+
+    pub fn get_capsule_cached(&self, url: &str) -> Option<&Capsule> {
+        for entry in self.entries.iter() {
+            if entry.get_url() == url {
+                return Some(&entry.cached_capsule)
+            }
+        }
+
+        None
     }
 
     pub fn get_actual_scroll(&self) -> u16 {

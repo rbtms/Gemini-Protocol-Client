@@ -47,7 +47,7 @@ impl Response {
             url: url.to_string(),
             status_code: STATUS_CODE_CONNECTION_ERROR,
             meta: String::from("-"),
-            body: format!("{STATUS_CODE_CONNECTION_ERROR}: Could not connect to {url}.").as_bytes().to_vec()
+            body: format!("{STATUS_CODE_CONNECTION_ERROR}: Could not connect to {url}").as_bytes().to_vec()
         }
     }
 }

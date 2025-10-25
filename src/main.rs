@@ -14,8 +14,8 @@ mod constants;
 mod bookmark_manager;
 mod data_directory;
 
+// TODO: URL copypaste
 // TODO: 60 status code
-// TODO: Cache webpages since they mostly dont change
 
 // Obtain the URL passed as command line argument
 // Returns None if there are no arguments passed.
@@ -40,7 +40,7 @@ fn main() {
     } else {
         String::from("geminiprotocol.net")
     };
-    client.navigate_to(&url);
+    client.navigate_to(&url, false);
 
     client.run();
 }
