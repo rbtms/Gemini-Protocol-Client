@@ -14,8 +14,9 @@ mod constants;
 mod bookmark_manager;
 mod data_directory;
 
-// TODO: URL copypaste
 // TODO: 60 status code
+
+const DEFAULT_URL: &str = "geminiprotocol.net";
 
 // Obtain the URL passed as command line argument
 // Returns None if there are no arguments passed.
@@ -38,7 +39,7 @@ fn main() {
     } else if let Some(url) = client.get_last_history_url() {
         url.to_string()
     } else {
-        String::from("geminiprotocol.net")
+        String::from(DEFAULT_URL)
     };
     client.navigate_to(&url, false);
 

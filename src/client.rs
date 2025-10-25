@@ -20,7 +20,7 @@ use crate::constants::*;
 use crate::terminal::generic_form_input::GenericFormInput;
 use crate::data_directory;
 
-const MAX_CONNECTION_ATTEMPTS: u16 = 10;
+const MAX_CONNECTION_ATTEMPTS: u16 = 5; // 5 attempts as per the specification
 
 pub fn log(message: &str) {
     let now: chrono::DateTime<chrono::Local> = Local::now();
