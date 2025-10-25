@@ -80,7 +80,13 @@ fn create_stream(hostname: &str, port: u32) -> Result<TlsTcpStream, Box<dyn std:
 /// - A Result indicating success or failure in sending the request.
 fn send_request(stream: &mut TlsTcpStream, hostname: &str) -> Result<(), Box<dyn std::error::Error>> {
     // Send Gemini request (must end with \r\n)
-    let request = format!("gemini://{}/\r\n", hostname);
+    let mut url = hostname.to_string();
+
+    if !url.starts_with("gemini://") {
+        url = format!("gemini://{}", url);
+    }
+
+    let request = format!("{url}\r\n");
     stream.write_all(request.as_bytes()).expect("Failed to send request");
 
     Ok(())
@@ -128,6 +134,15 @@ fn read_response(stream: &mut TlsTcpStream) -> Result<(u8, String, Vec<u8>), Box
 /// - A Result containing a Response object, or an error if any step fails.
 pub fn get_page(url: &str) -> Result<Response, Box<dyn std::error::Error>> {
     let hostname = url_utils::get_hostname(url);
+
+    // Remove port on URLs. Some addresses add it.
+    let mut url = url;
+    if url.ends_with(":1965/") {
+        url = url.strip_suffix(":1965/").unwrap();
+
+    } else if url.ends_with(":1965") {
+        url = url.strip_suffix(":1965").unwrap();
+    }
 
     let mut stream = create_stream(&hostname, PORT_GEMINI)?;
     send_request(&mut stream, url)?;
