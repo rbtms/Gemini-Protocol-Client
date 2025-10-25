@@ -51,6 +51,10 @@ impl History {
         entries
     }
 
+    pub fn get_last_entry(&self) -> Option<&HistoryEntry> {
+        self.entries.last()
+    }
+
     // Add a new URL to the history
     pub fn add_url(&mut self, url: &str) {
         self.entries.retain(|entry| entry.get_url() != url);

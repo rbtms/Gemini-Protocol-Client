@@ -68,6 +68,14 @@ impl GeminiClient {
         }
     }
 
+    pub fn get_last_history_url(&self) -> Option<&str> {
+        if let Some(entry) = self.history.get_last_entry() {
+            Some(entry.get_url())
+        } else {
+            None
+        }
+    }
+
     /// Fetches a response from a given URL using TLS and returns a `Response` object.
     ///
     /// # Arguments

@@ -14,10 +14,7 @@ mod constants;
 mod bookmark_manager;
 mod data_directory;
 
-// TODO: 60 errors
-// TODO: Should I be able to connect to the first ones? kennedy.gemi.dev/observatory/known-hosts
-// TODO: I feel like this should not have broken lines on links geminiquickst.art
-// TODO: midnight.pub/posts/2700 for example keeps returning "pattern not found"
+// TODO: 60 status code
 // TODO: Cache webpages since they mostly dont change
 
 // Obtain the URL passed as command line argument
@@ -34,8 +31,16 @@ fn get_command_line_url_argument() -> Option<String> {
 }
 
 fn main() {
-    let url = get_command_line_url_argument().unwrap_or(String::from("geminiprotocol.net"));
     let mut client = GeminiClient::new();
+
+    let url = if let Some(url) = get_command_line_url_argument() {
+        url
+    } else if let Some(url) = client.get_last_history_url() {
+        url.to_string()
+    } else {
+        String::from("geminiprotocol.net")
+    };
     client.navigate_to(&url);
+
     client.run();
 }
