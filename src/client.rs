@@ -122,12 +122,12 @@ impl GeminiClient {
         self.screen.get_mut_view().empty_links();
         self.screen.get_mut_url_input().set_text(url);
 
-        let response = GeminiClient::get_page(url);
-
         self.actual_capsule = match url {
             URL_CAPSULE_HISTORY => self.history.to_capsule(),
             URL_CAPSULE_BOOKMARKS => self.bookmark_manager.to_capsule(),
             _ => {
+                let response = GeminiClient::get_page(url);
+
                 let status_code = response.status_code;
                 let meta = &response.meta;
 
