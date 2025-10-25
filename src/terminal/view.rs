@@ -4,7 +4,7 @@ use ratatui::{
     text::{Span, Text},
     widgets::{Block, Padding, Paragraph, Wrap}
 };
-use crate::{constants::*, terminal::capsule_body_parser::{CapsuleBodyParser, ParsedElement}};
+use crate::{constants::*, terminal::capsule_body_parser::{CapsuleBodyParser, ParsedLine}};
 use crate::terminal::view_link::ViewLink;
 
 const SCROLL_LINES: u16 = 3; // Number of line skipped by scrolling
@@ -145,20 +145,20 @@ impl View {
 
         for element in parser.get_elements() {
             match element {
-                ParsedElement::Normal(line) =>  lines.push(Line::raw(line.to_string())),
-                ParsedElement::Header1(line) => lines.push(View::create_bold_line(line, COLOR_H1)),
-                ParsedElement::Header2(line) => lines.push(View::create_bold_line(line, COLOR_H2)),
-                ParsedElement::Header3(line) => lines.push(View::create_bold_line(line, COLOR_H3)),
-                ParsedElement::Preformatted(line) => lines.push(View::create_peformatted_line(line)),
-                ParsedElement::LinkStart(url, desc) => lines.push(View::create_link_start(url, desc)),
-                ParsedElement::LinkDescContinuation(line) => lines.push(Line::raw(line.to_string())),
-                ParsedElement::ListElementStart(line) => {
+                ParsedLine::Normal(line) =>  lines.push(Line::raw(line.to_string())),
+                ParsedLine::Header1(line) => lines.push(View::create_bold_line(line, COLOR_H1)),
+                ParsedLine::Header2(line) => lines.push(View::create_bold_line(line, COLOR_H2)),
+                ParsedLine::Header3(line) => lines.push(View::create_bold_line(line, COLOR_H3)),
+                ParsedLine::Preformatted(line) => lines.push(View::create_peformatted_line(line)),
+                ParsedLine::LinkStart(url, desc) => lines.push(View::create_link_start(url, desc)),
+                ParsedLine::LinkDescContinuation(line) => lines.push(Line::raw(line.to_string())),
+                ParsedLine::ListElementStart(line) => {
                     let line = format!("• {}", line);
                     lines.push(Line::raw(line.to_string()));
                 },
-                ParsedElement::ListElementContinuation(line) => lines.push(Line::raw(line.to_string())),
-                ParsedElement::QuoteStart(line) => lines.push(View::create_bold_line(line, COLOR_QUOTES)),
-                ParsedElement::QuoteContinuation(line) => lines.push(View::create_bold_line(line, COLOR_QUOTES))
+                ParsedLine::ListElementContinuation(line) => lines.push(Line::raw(line.to_string())),
+                ParsedLine::QuoteStart(line) => lines.push(View::create_bold_line(line, COLOR_QUOTES)),
+                ParsedLine::QuoteContinuation(line) => lines.push(View::create_bold_line(line, COLOR_QUOTES))
             }
         }
 

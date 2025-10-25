@@ -1,7 +1,7 @@
 use crate::constants::*;
 
 #[derive(Clone)]
-pub enum ParsedElement {
+pub enum ParsedLine {
     Normal(String),
     Header1(String),
     Header2(String),
@@ -20,18 +20,18 @@ type LinkType = (String, u16, u16, u16);
 pub struct CapsuleBodyParser {
     body: String,
     screen_width: u16,
-    elements: Vec<ParsedElement>,
+    parsed_lines: Vec<ParsedLine>,
     links: Vec<LinkType>,
     total_lines: u16
 }
 
 impl CapsuleBodyParser {
     pub fn new(body: &str, screen_width: u16) -> Self {
-        Self { body: body.to_string(), screen_width, elements: Vec::new(), links: Vec::new(), total_lines: 0 }
+        Self { body: body.to_string(), screen_width, parsed_lines: Vec::new(), links: Vec::new(), total_lines: 0 }
     }
 
-    pub fn get_elements(&self) -> &Vec<ParsedElement> {
-        &self.elements
+    pub fn get_elements(&self) -> &Vec<ParsedLine> {
+        &self.parsed_lines
     }
 
     pub fn get_links(&self) -> &Vec<LinkType> {
@@ -109,9 +109,9 @@ impl CapsuleBodyParser {
         let mut line = line;
 
         let header_type =
-            if line.starts_with("### ") { ParsedElement::Header3 }
-                else if line.starts_with("## ") { ParsedElement::Header2 }
-                else if line.starts_with("# ") { ParsedElement::Header1 }
+            if line.starts_with("### ") { ParsedLine::Header3 }
+                else if line.starts_with("## ") { ParsedLine::Header2 }
+                else if line.starts_with("# ") { ParsedLine::Header1 }
                 else { panic!("Invalid header: {}", line) };
 
         // Remove markup
@@ -122,14 +122,14 @@ impl CapsuleBodyParser {
         let wrapped_lines = self.wrap_line(line.trim_start());
 
         for line in wrapped_lines {
-            self.elements.push(header_type(line.trim_start().to_string()));
+            self.push_parsed_line(header_type(line.trim_start().to_string()));
             rows += 1;
         }
 
         rows
     }
 
-    fn push_link(&mut self, line: &str, current_row: u16) -> u16 {
+    fn push_link(&mut self, line: &str) -> u16 {
         // Split parts of the link
         let rest = line[2..].trim();
         let mut parts = rest.splitn(2, char::is_whitespace);
@@ -142,7 +142,7 @@ impl CapsuleBodyParser {
             let url_len = url.len() as u16;
             self.links.push((
                 url.to_string(),
-                current_row, // row
+                self.total_lines, // row
                 VIEW_PADDING_LEFT, // col_start
                 VIEW_PADDING_RIGHT + url_len // col_end
             ));
@@ -151,26 +151,31 @@ impl CapsuleBodyParser {
         // Add the description along the link if there is one
         if !desc.is_empty() {
             let desc_lines = self.wrap_line(&format!("{}{}", " ".repeat(url.len()+4), desc));
-            self.elements.push(ParsedElement::LinkStart(url, desc_lines[0].trim_start().to_string()));
+            self.push_parsed_line(ParsedLine::LinkStart(url, desc_lines[0].trim_start().to_string()));
 
             // Push the rest of the lines of the description
             for _line in desc_lines[1..].iter() {
-                self.elements.push(ParsedElement::LinkDescContinuation(_line.clone()));
+                self.push_parsed_line(ParsedLine::LinkDescContinuation(_line.clone()));
                 rows += 1;
             }
         // Otherwise push only the URL
         } else {
-            self.elements.push(ParsedElement::LinkStart(url, String::new()));
+            self.push_parsed_line(ParsedLine::LinkStart(url, String::new()));
         }
 
         rows
     }
 
+    fn push_parsed_line(&mut self, _parsed_line: ParsedLine) {
+        self.parsed_lines.push(_parsed_line);
+        self.total_lines += 1;
+    }
+
     pub fn parse_lines(&mut self) {
-        let mut current_row: u16 = VIEW_PADDING_TOP;
         let mut is_preformatted_block = false;
         let mut preformatted_lines: Vec<String> = Vec::new();
         let mut preformatted_block_width: u16 = 0;
+        self.total_lines = VIEW_PADDING_TOP;
 
         for raw_line in self.body.clone().lines() {
             let line = raw_line;
@@ -194,7 +199,6 @@ impl CapsuleBodyParser {
                     }
 
                     preformatted_lines.push(wrapped_line.clone());
-                    current_row += 1;
                 }
 
                 continue;
@@ -202,10 +206,10 @@ impl CapsuleBodyParser {
 
             // Replace headers
             if line.starts_with("# ") | line.starts_with("## ") | line.starts_with("### ") {
-                current_row += self.push_splitted_header_line(line);
+                self.push_splitted_header_line(line);
             // Replace links
             } else if line.starts_with("=>") {
-                current_row += self.push_link(line, current_row);
+                self.push_link(line);
             // Preformatted block
             } else if line.starts_with("```"){
                 is_preformatted_block = !is_preformatted_block;
@@ -215,52 +219,42 @@ impl CapsuleBodyParser {
                     for raw_line in &preformatted_lines {
                         // Append the space of the longest line in the block
                         let line = format!("{}{}", raw_line, " ".repeat(preformatted_block_width as usize - raw_line.chars().count()));
-                        self.elements.push(ParsedElement::Preformatted(line.to_string()));
+                        self.push_parsed_line(ParsedLine::Preformatted(line.to_string()));
                     }
                 }
 
                 // Add padding on the start and end
-                self.elements.push(ParsedElement::Normal(String::new()));
-
-                current_row += 1;
+                self.push_parsed_line(ParsedLine::Normal(String::new()));
             // List
             } else if line.starts_with("* ") {
                 // Remove *
                 let wrapped_lines = self.wrap_line(line.strip_prefix("* ").unwrap().trim_start());
 
-                self.elements.push(ParsedElement::ListElementStart(wrapped_lines[0].to_string()));
-                current_row += 1;
+                self.push_parsed_line(ParsedLine::ListElementStart(wrapped_lines[0].to_string()));
 
                 for wrapped_line in wrapped_lines[1..].iter() {
-                    self.elements.push(ParsedElement::ListElementContinuation(wrapped_line.to_string()));
-                    current_row += 1;
+                    self.push_parsed_line(ParsedLine::ListElementContinuation(wrapped_line.to_string()));
                 }
             // Quote lines
             } else if line.starts_with(">") {
                 // Remove >
                 let wrapped_lines = self.wrap_line(line.strip_prefix('>').unwrap().trim_start());
 
-                self.elements.push(ParsedElement::QuoteStart(wrapped_lines[0].to_string()));
-                current_row += 1;
+                self.push_parsed_line(ParsedLine::QuoteStart(wrapped_lines[0].to_string()));
 
                 for wrapped_line in wrapped_lines[1..].iter() {
-                    self.elements.push(ParsedElement::QuoteContinuation(wrapped_line.to_string()));
-                    current_row += 1;
+                    self.push_parsed_line(ParsedLine::QuoteContinuation(wrapped_line.to_string()));
                 }
             // Leave spacing
             } else if line.is_empty() {
-                self.elements.push(ParsedElement::Normal(String::new()));
-                current_row += 1;
+                self.push_parsed_line(ParsedLine::Normal(String::new()));
             } else {
                 let wrapped_lines = self.wrap_line(line);
 
                 for wrapped_line in wrapped_lines {
-                    self.elements.push(ParsedElement::Normal(wrapped_line.to_string()));
-                    current_row += 1;
+                    self.push_parsed_line(ParsedLine::Normal(wrapped_line.to_string()));
                 }
             }
         }
-
-        self.total_lines = current_row;
     }
 }
