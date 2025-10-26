@@ -198,27 +198,27 @@ impl GeminiClient {
     fn handle_scroll_keys(&mut self, event: Event) {
         if let Event::Key(key_event) = event {
             match key_event.code {
-                KeyCode::Home => {
+                KeyCode::Home | KeyCode::Char('g') => {
                     let scroll = self.screen.get_mut_view().scroll_start();
                     self.set_session_scroll(scroll);
                 },
-                KeyCode::End       => {
+                KeyCode::End | KeyCode::Char('G') => {
                     let scroll = self.screen.get_mut_view().scroll_end();
                     self.set_session_scroll(scroll);
                 },
-                KeyCode::Up        => {
+                KeyCode::Up | KeyCode::Char('k') | KeyCode::Char('K') => {
                     let scroll = self.screen.get_mut_view().scroll_down();
                     self.set_session_scroll(scroll);
                 },
-                KeyCode::Down      => {
+                KeyCode::Down | KeyCode::Char('j') | KeyCode::Char('J')  => {
                     let scroll = self.screen.get_mut_view().scroll_up();
                     self.set_session_scroll(scroll);
                 },
-                KeyCode::PageUp    => {
+                KeyCode::PageUp => {
                     let scroll = self.screen.get_mut_view().scroll_pageup();
                     self.set_session_scroll(scroll);
                 },
-                KeyCode::PageDown  => {
+                KeyCode::PageDown => {
                     let scroll = self.screen.get_mut_view().scroll_pagedown();
                     self.set_session_scroll(scroll);
                 },
