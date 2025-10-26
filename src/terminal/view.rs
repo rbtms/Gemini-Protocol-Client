@@ -71,7 +71,6 @@ impl View {
 
     // Scroll up one page
     pub fn scroll_pagedown(&mut self) -> u16 {
-        // TODO: Pass screen height instead
         if self.scroll + SCROLL_PAGE_SIZE < self.total_lines {
             self.scroll += SCROLL_PAGE_SIZE;
         }

@@ -261,7 +261,6 @@ impl CapsuleBodyParser {
                     // Workaround for a Line bug that makes styled Lines not render unicode characters
                     // correctly (and calculating length correctly). In this case we add more space.
                     // The text will show slightly incorrectly, but at least it will show all of it.
-                    // TODO: Set a limit to screen_width
                     if !wrapped_line.is_ascii() {
                         line_length_in_chars += line_length_in_chars/2; // 50% more
                     }

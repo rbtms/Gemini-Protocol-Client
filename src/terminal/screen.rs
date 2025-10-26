@@ -65,7 +65,7 @@ impl Screen {
 
         self.terminal.draw(|frame: &mut Frame| {
             let total_area = frame.area();
-            let (view_widget, links) = self.view.build(&capsule.body, total_area.width, capsule.get_url());
+            let (view_widget, links) = self.view.build(capsule.get_body(), total_area.width, capsule.get_url());
             for link in links { self.view.add_link(link); }
 
             // Render widgets

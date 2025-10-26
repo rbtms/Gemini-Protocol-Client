@@ -3,8 +3,8 @@ use crate::response::Response;
 /// Abstraction of a gemini capsule containing a page
 #[derive(Debug)]
 pub struct Capsule {
-    pub url: String, // TODO: Remove pub visibility
-    pub body: String
+    url: String,
+    body: String
 }
 
 impl Capsule {
@@ -18,6 +18,10 @@ impl Capsule {
 
     pub fn get_url(&self) -> &str {
         &self.url
+    }
+
+    pub fn get_body(&self) -> &str {
+        &self.body
     }
 
     // Creates an empty capsule

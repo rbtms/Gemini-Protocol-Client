@@ -236,7 +236,7 @@ impl GeminiClient {
                     KeyCode::Char('h') | KeyCode::Char('H') => self.navigate_to(URL_CAPSULE_HISTORY, false),
                     KeyCode::Char('b') | KeyCode::Char('B') => self.navigate_to(URL_CAPSULE_BOOKMARKS, false),
                     KeyCode::Char('d') | KeyCode::Char('D') => {
-                        let url = &self.actual_capsule.url;
+                        let url = &self.actual_capsule.get_url();
 
                         if self.bookmark_manager.has_bookmark(url) {
                             self.bookmark_manager.remove_bookmark(url).unwrap();
