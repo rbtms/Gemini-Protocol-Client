@@ -6,7 +6,6 @@ use ratatui::{
 };
 use crate::{constants::*, terminal::capsule_body_parser::{CapsuleBodyParser, ParsedLine}};
 use crate::terminal::view_link::ViewLink;
-use crate::terminal::capsule_body_parser::UnparsedLinkType;
 
 const SCROLL_LINES: u16 = 3; // Number of line skipped by scrolling
 const SCROLL_PAGE_SIZE: u16 = 20; // Number of lines skipped when skipping pages
@@ -178,10 +177,10 @@ impl View {
     /// # Returns a tuple of
     /// - A Paragraph<'static> widget for rendering.
     /// - A vector of tuples containing (url, row, col_start, col_end) for clickable links.
-    pub fn build(&mut self, content: &str, screen_width: u16) -> (Paragraph<'static>, Vec<UnparsedLinkType>) {
+    pub fn build(&mut self, content: &str, screen_width: u16, actual_url: &str) -> (Paragraph<'static>, Vec<ViewLink>) {
         let mut lines: Vec<Line> = Vec::new();
 
-        let mut parser = CapsuleBodyParser::new(content, screen_width, self.is_display_link_codes);
+        let mut parser = CapsuleBodyParser::new(content, screen_width, self.is_display_link_codes, actual_url);
         parser.parse_lines();
         self.total_lines = parser.get_total_lines();
 

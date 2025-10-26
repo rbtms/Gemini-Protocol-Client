@@ -5,9 +5,7 @@ use ratatui::layout::Rect;
 use crossterm::event::{EnableMouseCapture, DisableMouseCapture};
 use crate::capsule::Capsule;
 use crate::terminal::generic_form_input::GenericFormInput;
-use crate::url_utils;
 use crate::terminal::view::View;
-use crate::terminal::view_link::ViewLink;
 use crate::terminal::url_input::UrlInput;
 use crate::terminal::form_input::FormInput;
 
@@ -57,18 +55,6 @@ impl Screen {
         &mut self.form_input
     }
 
-    fn remove_port(s: &str) -> String {
-        // Remove port on URLs. Some addresses add it.
-        if s.ends_with(":1965/") {
-            s.strip_suffix(":1965/").unwrap().trim().to_string()
-
-        } else if s.ends_with(":1965") {
-            s.strip_suffix(":1965").unwrap().trim().to_string()
-        } else {
-            s.to_string()
-        }
-    }
-
     /// Renders the current state of the screen based on the provided capsule data.
     /// Parses the body content and links from the capsule, then renders them
     ///
@@ -79,22 +65,8 @@ impl Screen {
 
         self.terminal.draw(|frame: &mut Frame| {
             let total_area = frame.area();
-            let (view_widget, links) = self.view.build(&capsule.body, total_area.width);
-
-            // Add found urls
-            for (partial_url, row, col_start, col_end, link_code) in links {
-                let mut url = partial_url.clone();
-                if !partial_url.starts_with("gemini://") && !partial_url.starts_with("capsule:") {
-                    if partial_url.starts_with("//") {
-                        url = url.replacen("//", "gemini://", 1);
-                    } else {
-                        url = url_utils::concat_url(&capsule.url, &partial_url);
-                    }
-                }
-
-                url = Screen::remove_port(&url);
-                self.view.add_link(ViewLink::new(url, row, col_start, col_end, &link_code));
-            }
+            let (view_widget, links) = self.view.build(&capsule.body, total_area.width, capsule.get_url());
+            for link in links { self.view.add_link(link); }
 
             // Render widgets
             if (self.url_input.is_visible() || self.form_input.is_visible()) && total_area.height > HEIGHT_URL_INPUT {

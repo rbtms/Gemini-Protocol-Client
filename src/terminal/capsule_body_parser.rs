@@ -1,4 +1,4 @@
-use crate::constants::*;
+use crate::{constants::*, terminal::view_link::ViewLink, url_utils};
 
 #[derive(Clone)]
 pub enum ParsedLine {
@@ -15,25 +15,25 @@ pub enum ParsedLine {
     QuoteContinuation(String) // Second part of a splitted quote
 }
 
-pub type UnparsedLinkType = (String, u16, u16, u16, String);
-
 pub struct CapsuleBodyParser {
     body: String,
     screen_width: u16,
     parsed_lines: Vec<ParsedLine>,
-    links: Vec<UnparsedLinkType>,
+    links: Vec<ViewLink>,
     display_link_codes: bool,
+    actual_url: String,
     total_lines: u16
 }
 
 impl CapsuleBodyParser {
-    pub fn new(body: &str, screen_width: u16, display_link_codes: bool) -> Self {
+    pub fn new(body: &str, screen_width: u16, display_link_codes: bool, actual_url: &str) -> Self {
         Self {
             body: body.to_string(),
             screen_width,
             parsed_lines: Vec::new(),
             links: Vec::new(),
             display_link_codes,
+            actual_url: actual_url.to_string(),
             total_lines: 0
         }
     }
@@ -42,7 +42,7 @@ impl CapsuleBodyParser {
         &self.parsed_lines
     }
 
-    pub fn get_links(&self) -> &Vec<UnparsedLinkType> {
+    pub fn get_links(&self) -> &Vec<ViewLink> {
         &self.links
     }
 
@@ -143,6 +143,32 @@ impl CapsuleBodyParser {
         format!("{}{link_n}", "0".repeat(padding_len))
     }
 
+    fn remove_port(s: &str) -> String {
+        // Remove port on URLs. Some addresses add it.
+        if s.ends_with(":1965/") {
+            s.strip_suffix(":1965/").unwrap().trim().to_string()
+
+        } else if s.ends_with(":1965") {
+            s.strip_suffix(":1965").unwrap().trim().to_string()
+        } else {
+            s.to_string()
+        }
+    }
+
+    fn parse_url(&self, partial_url: &str) -> String {
+        let mut url = partial_url.to_string();
+
+        if !partial_url.starts_with("gemini://") && !partial_url.starts_with("capsule:") {
+            if partial_url.starts_with("//") {
+                url = url.replacen("//", "gemini://", 1).to_string();
+            } else {
+                url = url_utils::concat_url(&self.actual_url, partial_url);
+            }
+        }
+
+        CapsuleBodyParser::remove_port(&url)
+    }
+
     fn push_link(&mut self, line: &str, total_links: usize) -> u16 {
         // Split parts of the link
         let rest = line[2..].trim();
@@ -155,27 +181,31 @@ impl CapsuleBodyParser {
         };
 
         let mut parts = rest.splitn(2, char::is_whitespace);
+        // URL where it will redirect
         let url = parts.next().unwrap_or("").to_string();
-        let url_with_code = format!("{}{}", link_code_formatted, url);
+        let url_displayed = format!("{}{}", link_code_formatted, url);
         let desc = parts.next().unwrap_or("").trim_end().to_string();
         let mut rows = 1;
 
         // Push link
         if !url.starts_with("http") {
             let url_len = url.len() as u16;
-            self.links.push((
-                url.to_string(),
+            // Parse url where it will redirect to
+            let final_url = self.parse_url(&url);
+
+            self.links.push(ViewLink::new(
+                final_url,
                 self.total_lines, // row
                 VIEW_PADDING_LEFT, // col_start
                 VIEW_PADDING_RIGHT + url_len + link_code_formatted.len() as u16, // col_end
-                link_code
+                &link_code
             ));
         }
 
         // Add the description along the link if there is one
         if !desc.is_empty() {
-            let desc_lines = self.wrap_line(&format!("{}{}", " ".repeat(url_with_code.len()+link_code_formatted.len()+4), desc));
-            self.push_parsed_line(ParsedLine::LinkStart(url_with_code, desc_lines[0].trim_start().to_string()));
+            let desc_lines = self.wrap_line(&format!("{}{}", " ".repeat(url_displayed.len()+link_code_formatted.len()+4), desc));
+            self.push_parsed_line(ParsedLine::LinkStart(url_displayed, desc_lines[0].trim_start().to_string()));
 
             // Push the rest of the lines of the description
             for _line in desc_lines[1..].iter() {
@@ -184,7 +214,7 @@ impl CapsuleBodyParser {
             }
         // Otherwise push only the URL
         } else {
-            self.push_parsed_line(ParsedLine::LinkStart(url_with_code, String::new()));
+            self.push_parsed_line(ParsedLine::LinkStart(url_displayed, String::new()));
         }
 
         rows

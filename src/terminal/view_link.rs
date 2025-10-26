@@ -1,4 +1,4 @@
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ViewLink {
     url: String,     // Last part of the url to connect to
     code: String,    // Identifier code of the link
