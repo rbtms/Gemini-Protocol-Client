@@ -82,7 +82,7 @@ impl Screen {
             let (view_widget, links) = self.view.build(&capsule.body, total_area.width);
 
             // Add found urls
-            for (partial_url, row, col_start, col_end) in links {
+            for (partial_url, row, col_start, col_end, link_code) in links {
                 let mut url = partial_url.clone();
                 if !partial_url.starts_with("gemini://") && !partial_url.starts_with("capsule:") {
                     if partial_url.starts_with("//") {
@@ -93,7 +93,7 @@ impl Screen {
                 }
 
                 url = Screen::remove_port(&url);
-                self.view.add_link(ViewLink::new(url, row, col_start, col_end ));
+                self.view.add_link(ViewLink::new(url, row, col_start, col_end, &link_code));
             }
 
             // Render widgets

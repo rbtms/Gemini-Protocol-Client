@@ -15,26 +15,34 @@ pub enum ParsedLine {
     QuoteContinuation(String) // Second part of a splitted quote
 }
 
-type LinkType = (String, u16, u16, u16);
+pub type UnparsedLinkType = (String, u16, u16, u16, String);
 
 pub struct CapsuleBodyParser {
     body: String,
     screen_width: u16,
     parsed_lines: Vec<ParsedLine>,
-    links: Vec<LinkType>,
+    links: Vec<UnparsedLinkType>,
+    display_link_codes: bool,
     total_lines: u16
 }
 
 impl CapsuleBodyParser {
-    pub fn new(body: &str, screen_width: u16) -> Self {
-        Self { body: body.to_string(), screen_width, parsed_lines: Vec::new(), links: Vec::new(), total_lines: 0 }
+    pub fn new(body: &str, screen_width: u16, display_link_codes: bool) -> Self {
+        Self {
+            body: body.to_string(),
+            screen_width,
+            parsed_lines: Vec::new(),
+            links: Vec::new(),
+            display_link_codes,
+            total_lines: 0
+        }
     }
 
     pub fn get_elements(&self) -> &Vec<ParsedLine> {
         &self.parsed_lines
     }
 
-    pub fn get_links(&self) -> &Vec<LinkType> {
+    pub fn get_links(&self) -> &Vec<UnparsedLinkType> {
         &self.links
     }
 
@@ -129,12 +137,27 @@ impl CapsuleBodyParser {
         rows
     }
 
-    fn push_link(&mut self, line: &str) -> u16 {
+    fn gen_link_code(&mut self, total_links: usize) -> String {
+        let link_n = self.links.len()+1;
+        let padding_len = format!("{total_links}").len() - format!("{link_n}").len();
+        format!("{}{link_n}", "0".repeat(padding_len))
+    }
+
+    fn push_link(&mut self, line: &str, total_links: usize) -> u16 {
         // Split parts of the link
         let rest = line[2..].trim();
+        let (link_code, link_code_formatted) = if self.display_link_codes {
+            let link_code = self.gen_link_code(total_links);
+            let link_code_formatted = format!("[{}] ", link_code);
+            (link_code, link_code_formatted)
+        } else {
+            (String::new(), String::new())
+        };
+
         let mut parts = rest.splitn(2, char::is_whitespace);
         let url = parts.next().unwrap_or("").to_string();
-        let desc = parts.next().unwrap_or("").trim().to_string();
+        let url_with_code = format!("{}{}", link_code_formatted, url);
+        let desc = parts.next().unwrap_or("").trim_end().to_string();
         let mut rows = 1;
 
         // Push link
@@ -144,14 +167,15 @@ impl CapsuleBodyParser {
                 url.to_string(),
                 self.total_lines, // row
                 VIEW_PADDING_LEFT, // col_start
-                VIEW_PADDING_RIGHT + url_len // col_end
+                VIEW_PADDING_RIGHT + url_len + link_code_formatted.len() as u16, // col_end
+                link_code
             ));
         }
 
         // Add the description along the link if there is one
         if !desc.is_empty() {
-            let desc_lines = self.wrap_line(&format!("{}{}", " ".repeat(url.len()+4), desc));
-            self.push_parsed_line(ParsedLine::LinkStart(url, desc_lines[0].trim_start().to_string()));
+            let desc_lines = self.wrap_line(&format!("{}{}", " ".repeat(url_with_code.len()+link_code_formatted.len()+4), desc));
+            self.push_parsed_line(ParsedLine::LinkStart(url_with_code, desc_lines[0].trim_start().to_string()));
 
             // Push the rest of the lines of the description
             for _line in desc_lines[1..].iter() {
@@ -160,7 +184,7 @@ impl CapsuleBodyParser {
             }
         // Otherwise push only the URL
         } else {
-            self.push_parsed_line(ParsedLine::LinkStart(url, String::new()));
+            self.push_parsed_line(ParsedLine::LinkStart(url_with_code, String::new()));
         }
 
         rows
@@ -171,11 +195,29 @@ impl CapsuleBodyParser {
         self.total_lines += 1;
     }
 
+    // Make a first pass to detect the link number
+    fn get_body_link_number(&self) -> usize {
+        let mut link_n = 0;
+        for line in self.body.clone().lines() {
+            if line.starts_with("=> ") {
+                link_n += 1;
+            }
+        }
+
+        link_n
+    }
+
     pub fn parse_lines(&mut self) {
         let mut is_preformatted_block = false;
         let mut preformatted_lines: Vec<String> = Vec::new();
         let mut preformatted_block_width: u16 = 0;
         self.total_lines = VIEW_PADDING_TOP;
+
+        let total_links = if self.display_link_codes {
+            self.get_body_link_number()
+        } else {
+            0
+        };
 
         for raw_line in self.body.clone().lines() {
             let line = raw_line;
@@ -209,7 +251,7 @@ impl CapsuleBodyParser {
                 self.push_splitted_header_line(line);
             // Replace links
             } else if line.starts_with("=>") {
-                self.push_link(line);
+                self.push_link(line, total_links);
             // Preformatted block
             } else if line.starts_with("```"){
                 is_preformatted_block = !is_preformatted_block;
@@ -240,10 +282,14 @@ impl CapsuleBodyParser {
                 // Remove >
                 let wrapped_lines = self.wrap_line(line.strip_prefix('>').unwrap().trim_start());
 
-                self.push_parsed_line(ParsedLine::QuoteStart(wrapped_lines[0].to_string()));
+                if !wrapped_lines.is_empty() {
+                    self.push_parsed_line(ParsedLine::QuoteStart(wrapped_lines[0].to_string()));
 
-                for wrapped_line in wrapped_lines[1..].iter() {
-                    self.push_parsed_line(ParsedLine::QuoteContinuation(wrapped_line.to_string()));
+                    for wrapped_line in wrapped_lines[1..].iter() {
+                        self.push_parsed_line(ParsedLine::QuoteContinuation(wrapped_line.to_string()));
+                    }
+                } else {
+                    self.push_parsed_line(ParsedLine::Normal(String::new()));
                 }
             // Leave spacing
             } else if line.is_empty() {

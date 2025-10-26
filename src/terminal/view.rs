@@ -6,6 +6,7 @@ use ratatui::{
 };
 use crate::{constants::*, terminal::capsule_body_parser::{CapsuleBodyParser, ParsedLine}};
 use crate::terminal::view_link::ViewLink;
+use crate::terminal::capsule_body_parser::UnparsedLinkType;
 
 const SCROLL_LINES: u16 = 3; // Number of line skipped by scrolling
 const SCROLL_PAGE_SIZE: u16 = 20; // Number of lines skipped when skipping pages
@@ -20,6 +21,8 @@ const COLOR_QUOTES:Color = Color::Magenta;
 
 pub struct View {
     links: Vec<ViewLink>,
+    is_display_link_codes: bool,
+    link_code_buf: String,
     scroll: u16,
     total_lines: u16
 }
@@ -28,9 +31,39 @@ impl View {
     pub fn new() -> Self {
         View {
             links: Vec::new(),
+            is_display_link_codes: false,
+            link_code_buf: String::new(),
             scroll: 0,
             total_lines: 0
         }
+    }
+
+    pub fn push_link_code_char(&mut self, c: char) {
+        self.link_code_buf.push(c);
+    }
+
+    // Returns a matching link if there is any
+    pub fn get_code_link(&self) -> Option<&ViewLink> {
+        self.links.iter()
+            .find(|&link| link.get_code() == self.link_code_buf)
+            .map(|v| v as _)
+    }
+
+    pub fn is_current_code_too_long(&self) -> bool {
+        let mut code_length = 0;
+        for link in &self.links {
+            code_length = link.get_code().len().max(code_length);
+        }
+
+        code_length <= self.link_code_buf.len()
+    }
+
+    pub fn reset_code_buf(&mut self) {
+        self.link_code_buf = String::new();
+    }
+
+    pub fn set_link_code_display(&mut self, val: bool) {
+        self.is_display_link_codes = val;
     }
 
     pub fn set_scroll(&mut self, scroll: u16) {
@@ -88,8 +121,8 @@ impl View {
     // Check if there is a link at a given screen coordinate
     pub fn get_link_from_coord(&self, row: u16, col: u16) -> Option<String> {
         for link in &self.links {
-            if link.row() >= self.scroll && link.row() - self.scroll == row && link.includes_col(col) {
-                return Some(link.url().to_string());
+            if link.get_row() >= self.scroll && link.get_row() - self.scroll == row && link.includes_col(col) {
+                return Some(link.get_url().to_string());
             }
         }
 
@@ -145,10 +178,10 @@ impl View {
     /// # Returns a tuple of
     /// - A Paragraph<'static> widget for rendering.
     /// - A vector of tuples containing (url, row, col_start, col_end) for clickable links.
-    pub fn build(&mut self, content: &str, screen_width: u16) -> (Paragraph<'static>, Vec<(String, u16, u16, u16)>) {
+    pub fn build(&mut self, content: &str, screen_width: u16) -> (Paragraph<'static>, Vec<UnparsedLinkType>) {
         let mut lines: Vec<Line> = Vec::new();
 
-        let mut parser = CapsuleBodyParser::new(content, screen_width);
+        let mut parser = CapsuleBodyParser::new(content, screen_width, self.is_display_link_codes);
         parser.parse_lines();
         self.total_lines = parser.get_total_lines();
 

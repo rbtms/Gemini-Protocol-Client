@@ -41,7 +41,8 @@ pub fn log(message: &str) {
 enum ClientInputMode {
     View,
     Url,
-    Form
+    Form,
+    UrlNumber
 }
 
 pub struct GeminiClient {
@@ -194,6 +195,38 @@ impl GeminiClient {
         self.session_history.set_actual_scroll(scroll);
     }
 
+    fn handle_scroll_keys(&mut self, event: Event) {
+        if let Event::Key(key_event) = event {
+            match key_event.code {
+                KeyCode::Home => {
+                    let scroll = self.screen.get_mut_view().scroll_start();
+                    self.set_session_scroll(scroll);
+                },
+                KeyCode::End       => {
+                    let scroll = self.screen.get_mut_view().scroll_end();
+                    self.set_session_scroll(scroll);
+                },
+                KeyCode::Up        => {
+                    let scroll = self.screen.get_mut_view().scroll_down();
+                    self.set_session_scroll(scroll);
+                },
+                KeyCode::Down      => {
+                    let scroll = self.screen.get_mut_view().scroll_up();
+                    self.set_session_scroll(scroll);
+                },
+                KeyCode::PageUp    => {
+                    let scroll = self.screen.get_mut_view().scroll_pageup();
+                    self.set_session_scroll(scroll);
+                },
+                KeyCode::PageDown  => {
+                    let scroll = self.screen.get_mut_view().scroll_pagedown();
+                    self.set_session_scroll(scroll);
+                },
+                _ => {}
+            }
+        }
+    }
+
     pub fn handle_view_event(&mut self, event: Event) {
         match event {
              Event::Key(key_event) => {
@@ -211,29 +244,9 @@ impl GeminiClient {
                             self.bookmark_manager.add_bookmark(url).unwrap();
                         }
                     },
-                    KeyCode::Home => {
-                        let scroll = self.screen.get_mut_view().scroll_start();
-                        self.set_session_scroll(scroll);
-                    },
-                    KeyCode::End       => {
-                        let scroll = self.screen.get_mut_view().scroll_end();
-                        self.set_session_scroll(scroll);
-                    },
-                    KeyCode::Up        => {
-                        let scroll = self.screen.get_mut_view().scroll_down();
-                        self.set_session_scroll(scroll);
-                    },
-                    KeyCode::Down      => {
-                        let scroll = self.screen.get_mut_view().scroll_up();
-                        self.set_session_scroll(scroll);
-                    },
-                    KeyCode::PageUp    => {
-                        let scroll = self.screen.get_mut_view().scroll_pageup();
-                        self.set_session_scroll(scroll);
-                    },
-                    KeyCode::PageDown  => {
-                        let scroll = self.screen.get_mut_view().scroll_pagedown();
-                        self.set_session_scroll(scroll);
+                    KeyCode::Char('f') | KeyCode::Char('F') => {
+                        self.mode = ClientInputMode::UrlNumber;
+                        self.screen.get_mut_view().set_link_code_display(true);
                     },
                     KeyCode::Backspace => {
                         if let Some(entry) = self.session_history.move_previous() {
@@ -252,7 +265,10 @@ impl GeminiClient {
                         url_input.toggle_visibility();
                         self.mode = ClientInputMode::Url;
                     },
-                    _ => {}
+                    _ => {
+                        self.handle_scroll_keys(event)
+
+                    }
                 }
             },
             Event::Mouse(mouse_event) => {
@@ -262,27 +278,45 @@ impl GeminiClient {
         }
     }
 
-    pub fn handle_view_mouse_event(&mut self, mouse_event: MouseEvent) {
-        match mouse_event.kind {
-            MouseEventKind::ScrollDown => {
-                let scroll = self.screen.get_mut_view().scroll_up();
-                self.set_session_scroll(scroll);
-            },
-            MouseEventKind::ScrollUp   => {
-                let scroll = self.screen.get_mut_view().scroll_down();
-                self.set_session_scroll(scroll);
-            },
-            MouseEventKind::Down(Left) => {
-                let col = mouse_event.column;
-                let row = mouse_event.row;
-                let url_option = self.screen.get_mut_view().get_link_from_coord(row, col);
+    pub fn handle_url_number_event(&mut self, event: Event) {
+        match event {
+            Event::Key(key_event) => {
+                match key_event.code {
+                    KeyCode::Esc | KeyCode::Char('f') | KeyCode::Char('F') => {
+                        self.mode = ClientInputMode::View;
+                        self.screen.get_mut_view().reset_code_buf();
+                        self.screen.get_mut_view().set_link_code_display(false);
+                    }
+                    KeyCode::Char(c) => {
+                        let view = self.screen.get_mut_view();
+                        view.push_link_code_char(c);
 
-                if let Some(url) = url_option {
-                    self.navigate_to(&url,false);
+                        // Check if we have a link and copy out what we need
+                        let maybe_url = view.get_code_link()
+                            .map(|link| link.get_url().to_string());
+
+                        // if there was a link, reset the buffer and act on it
+                        if let Some(url) = maybe_url {
+                            view.reset_code_buf();
+                            view.set_link_code_display(false);
+
+                            self.mode = ClientInputMode::View;
+                            self.navigate_to(&url, false);
+                        // If there are no more available codes, reset it as well
+                        } else if view.is_current_code_too_long() {
+                            view.reset_code_buf();
+                            view.set_link_code_display(false);
+                            self.mode = ClientInputMode::View;
+                        }
+                    },
+                    _ => self.handle_scroll_keys(event),
                 }
-            },
+            }
+            Event::Mouse(mouse_event) => {
+                self.handle_view_mouse_event(mouse_event);
+            }
             _ => {}
-        };
+        }
     }
 
     pub fn handle_generic_form_event(&mut self, event: Event) {
@@ -349,12 +383,41 @@ impl GeminiClient {
         }
     }
 
+    pub fn handle_view_mouse_event(&mut self, mouse_event: MouseEvent) {
+        match mouse_event.kind {
+            MouseEventKind::ScrollDown => {
+                let scroll = self.screen.get_mut_view().scroll_up();
+                self.set_session_scroll(scroll);
+            },
+            MouseEventKind::ScrollUp   => {
+                let scroll = self.screen.get_mut_view().scroll_down();
+                self.set_session_scroll(scroll);
+            },
+            MouseEventKind::Down(Left) => {
+                let col = mouse_event.column;
+                let row = mouse_event.row;
+                let url_option = self.screen.get_mut_view().get_link_from_coord(row, col);
+
+                if let Some(url) = url_option {
+                    // Leave url input mode on link click
+                    self.screen.get_mut_view().set_link_code_display(false);
+                    self.mode = ClientInputMode::View;
+
+                    self.navigate_to(&url,false);
+                }
+            },
+            _ => {}
+        };
+    }
+
+
     pub fn event_loop(&mut self) {
         let event = event::read().unwrap();
         match self.mode {
             ClientInputMode::View  => self.handle_view_event(event),
             ClientInputMode::Url   => self.handle_generic_form_event(event),
             ClientInputMode::Form  => self.handle_generic_form_event(event),
+            ClientInputMode::UrlNumber => self.handle_url_number_event(event),
         }
     }
 
