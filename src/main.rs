@@ -19,7 +19,7 @@ mod data_directory;
 // TODO: Make F5 flush the screen
 // TODO: Remove :1965 and :1965/ in the middle of URLs
 // TODO: Search
-
+// TODO: Bug. When responding to status code 10, the search bar is filled with the URL
 
 const DEFAULT_URL: &str = "geminiprotocol.net";
 

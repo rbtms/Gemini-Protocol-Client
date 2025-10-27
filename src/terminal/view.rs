@@ -57,11 +57,12 @@ impl View {
         code_length <= self.link_code_buf.len()
     }
 
-    pub fn reset_code_buf(&mut self) {
-        self.link_code_buf = String::new();
-    }
-
     pub fn set_link_code_display(&mut self, val: bool) {
+        // Reset the buffer
+        if val == false {
+            self.link_code_buf = String::new();
+        }
+
         self.is_display_link_codes = val;
     }
 

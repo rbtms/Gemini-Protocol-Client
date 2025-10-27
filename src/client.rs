@@ -284,7 +284,6 @@ impl GeminiClient {
                 match key_event.code {
                     KeyCode::Esc | KeyCode::Char('f') | KeyCode::Char('F') => {
                         self.mode = ClientInputMode::View;
-                        self.screen.get_mut_view().reset_code_buf();
                         self.screen.get_mut_view().set_link_code_display(false);
                     }
                     KeyCode::Char(c) => {
@@ -297,14 +296,12 @@ impl GeminiClient {
 
                         // if there was a link, reset the buffer and act on it
                         if let Some(url) = maybe_url {
-                            view.reset_code_buf();
                             view.set_link_code_display(false);
 
                             self.mode = ClientInputMode::View;
                             self.navigate_to(&url, false);
                         // If there are no more available codes, reset it as well
                         } else if view.is_current_code_too_long() {
-                            view.reset_code_buf();
                             view.set_link_code_display(false);
                             self.mode = ClientInputMode::View;
                         }
