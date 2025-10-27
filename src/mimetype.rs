@@ -11,17 +11,10 @@ use std::io::Write;
 fn write_file_to_tmp(data: &[u8], resource_name: &str) -> String {
     let path = format!("/tmp/{resource_name}");
 
-    // Write the image bytes to file
     let mut file = File::create(&path).unwrap();
     file.write_all(data).unwrap();
 
     path.to_string()
-}
-
-// Opens the image in the given path with the defined command.
-// The viewer is launched in detached mode with no output to the terminal.
-fn open_file(path: &str) {
-    open::that(path).unwrap();
 }
 
 /// Writes image data to a temporary file and opens it using a viewer.
@@ -33,6 +26,6 @@ fn open_file(path: &str) {
 /// - A string path to the written image file.
 pub fn download_and_open_file(data: &[u8], resource_name: &str) -> String {
     let path = write_file_to_tmp(data, resource_name);
-    open_file(&path);
+    open::that(&path).unwrap();
     path
 }
