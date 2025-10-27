@@ -42,7 +42,7 @@ enum ClientInputMode {
     View,
     Url,
     Form,
-    UrlNumber
+    UrlCode
 }
 
 pub struct GeminiClient {
@@ -195,7 +195,21 @@ impl GeminiClient {
         self.session_history.set_actual_scroll(scroll);
     }
 
-    fn handle_scroll_keys(&mut self, event: Event) {
+    pub fn run(&mut self) {
+        while !self.is_quit {
+            self.screen.draw(&self.actual_capsule);
+            self.event_loop();
+        }
+
+        self.screen.quit();
+    }
+}
+
+/*
+    Input related methods
+ */
+impl GeminiClient {
+        fn handle_scroll_keys(&mut self, event: Event) {
         if let Event::Key(key_event) = event {
             match key_event.code {
                 KeyCode::Home | KeyCode::Char('g') => {
@@ -245,7 +259,7 @@ impl GeminiClient {
                         }
                     },
                     KeyCode::Char('f') | KeyCode::Char('F') => {
-                        self.mode = ClientInputMode::UrlNumber;
+                        self.mode = ClientInputMode::UrlCode;
                         self.screen.get_mut_view().set_link_code_display(true);
                     },
                     KeyCode::Backspace => {
@@ -414,16 +428,8 @@ impl GeminiClient {
             ClientInputMode::View  => self.handle_view_event(event),
             ClientInputMode::Url   => self.handle_generic_form_event(event),
             ClientInputMode::Form  => self.handle_generic_form_event(event),
-            ClientInputMode::UrlNumber => self.handle_url_number_event(event),
+            ClientInputMode::UrlCode => self.handle_url_number_event(event),
         }
     }
 
-    pub fn run(&mut self) {
-        while !self.is_quit {
-            self.screen.draw(&self.actual_capsule);
-            self.event_loop();
-        }
-
-        self.screen.quit();
-    }
 }
