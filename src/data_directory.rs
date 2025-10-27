@@ -6,6 +6,8 @@ use std::path::{PathBuf};
 use std::path::Path;
 use std::fs::{OpenOptions};
 
+use crate::constants::PATH_CERT_DIR;
+
 const DIRECTORY_NAME: &str = "gemini";
 
 pub fn get_or_create_data_directory() -> io::Result<String> {
@@ -30,6 +32,11 @@ pub fn get_filepath(filename: &str) -> io::Result<String> {
     Ok(full_path.to_string_lossy().into_owned())
 }
 
+pub fn get_cert_filepath(filename: &str) -> io::Result<String> {
+    let cert_path = Path::new(PATH_CERT_DIR).join(filename); // join dir + filename
+    get_filepath(&cert_path.to_string_lossy())
+}
+
 // Helper that creates a file if it doesnt exist. The filename
 // is a full path and expected to be obtained from get_filepath
 pub fn create_if_doesnt_exit(filepath: &str) {
@@ -41,4 +48,12 @@ pub fn create_if_doesnt_exit(filepath: &str) {
             .open(filepath)
             .unwrap();
     }
+}
+
+pub fn create_dir_if_not_exists(dirpath: &str) -> std::io::Result<()> {
+    let path = Path::new(dirpath);
+    if !path.exists() {
+        fs::create_dir_all(path)?; // Creates all parent directories if needed
+    }
+    Ok(())
 }

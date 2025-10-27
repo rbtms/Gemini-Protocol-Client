@@ -188,19 +188,17 @@ impl CapsuleBodyParser {
         let mut rows = 1;
 
         // Push link
-        if !url.starts_with("http") {
-            let url_len = url.len() as u16;
-            // Parse url where it will redirect to
-            let final_url = self.parse_url(&url);
+        let url_len = url.len() as u16;
+        // Parse url where it will redirect to
+        let final_url = self.parse_url(&url);
 
-            self.links.push(ViewLink::new(
-                final_url,
-                self.total_lines, // row
-                VIEW_PADDING_LEFT, // col_start
-                VIEW_PADDING_RIGHT + url_len + link_code_formatted.len() as u16, // col_end
-                &link_code
-            ));
-        }
+        self.links.push(ViewLink::new(
+            final_url,
+            self.total_lines, // row
+            VIEW_PADDING_LEFT, // col_start
+            VIEW_PADDING_RIGHT + url_len + link_code_formatted.len() as u16, // col_end
+            &link_code
+        ));
 
         // Add the description along the link if there is one
         if !desc.is_empty() {

@@ -71,7 +71,7 @@ impl View {
 
     pub fn set_link_code_display(&mut self, val: bool) {
         // Reset the buffer
-        if val == false {
+        if !val {
             self.link_code_buf = String::new();
         }
 

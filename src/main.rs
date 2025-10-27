@@ -15,11 +15,12 @@ mod constants;
 mod bookmark_manager;
 mod data_directory;
 
-// TODO: 60 status code
+// TODO: Don't generate certificates automatically
+// TODO: Dont reuse certificates on a path above the one where the 60 request was made
 // TODO: Make F5 flush the screen
 // TODO: Remove :1965 and :1965/ in the middle of URLs
 // TODO: Search
-// TODO: Bug. When responding to status code 10, the search bar is filled with the URL
+// TODO: Bug. When responding to status code 10, the form input is filled with the URL
 
 const DEFAULT_URL: &str = "geminiprotocol.net";
 

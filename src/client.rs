@@ -3,7 +3,7 @@ use crossterm::event::{self, Event, KeyCode, MouseEvent, MouseEventKind};
 use crossterm::event::MouseButton::Left;
 use chrono::{Local};
 use crate::bookmark_manager::BookmarkManager;
-use crate::tls_client;
+use crate::tls_client::GeminiTlsStream;
 use crate::response;
 use response::Response;
 use crate::terminal;
@@ -46,6 +46,7 @@ enum ClientInputMode {
 }
 
 pub struct GeminiClient {
+    stream: GeminiTlsStream,
     screen: Screen,
     history: History,
     session_history: SessionHistory,
@@ -59,6 +60,7 @@ impl GeminiClient {
     /// Creates a new instance of the client with an initialized screen, history, and empty capsule.
     pub fn new() -> Self {
         GeminiClient {
+            stream: GeminiTlsStream::new(),
             screen: Screen::new(),
             history: History::new(),
             session_history: SessionHistory::new(),
@@ -77,34 +79,48 @@ impl GeminiClient {
         }
     }
 
-    /// Fetches a response from a given URL using TLS and returns a `Response` object.
+    /// Fetches a response from a given URL using TLS and returns a Response object.
+    /// If there has been an error, return a error response.
     ///
     /// # Arguments
     /// - url - A string slice representing the URL to fetch.
     ///
     /// # Returns
     /// - A Response object containing the status code, URL, and metadata.
-    fn get_page(url: &str) -> Response {
-        let response_result = tls_client::get_page(url);
+    fn get_page(&mut self, url: &str, use_certificate: bool) -> Response {
+        // Create a new connection if it's not connected, the hostname changed or there has
+        // been a request to use certificate
+        if !self.stream.is_connected()
+            || self.stream.get_hostname() != url_utils::get_hostname(url)
+            || (!self.stream.is_using_certificate() && use_certificate) {
+            log(&format!("New connection to {url} with certificate = {use_certificate}"));
+
+            self.stream.close();
+            if let Err(err) = self.stream.connect(url, use_certificate) {
+                return Response::connection_error(url, &*err);
+            }
+        }
+
+        let response_result = self.stream.get_page(url);
         let response = response_result.unwrap_or_else(|err| {
             Response::connection_error(url, &*err)
         });
 
-        log(&format!("{url} -> {} {:?}", response.status_code, response.meta));
+        log(&format!("{url} -> {} {:?} cert={}", response.status_code, response.meta, self.stream.is_using_certificate()));
         response
     }
 
     pub fn navigate_to(&mut self, url: &str, use_cache: bool) {
-        self._navigate_to(url, 0, use_cache);
+        self._navigate_to(url, 0, use_cache, false);
         self.screen.get_mut_view().scroll_start();
     }
 
     pub fn navigate_to_with_scroll(&mut self, url: &str, scroll: u16, use_cache: bool) {
-        self._navigate_to(url, 0, use_cache);
+        self._navigate_to(url, 0, use_cache, false);
         self.screen.get_mut_view().set_scroll(scroll);
     }
 
-    fn _navigate_to(&mut self, url: &str, attempts: u16, use_cache: bool) {
+    fn _navigate_to(&mut self, url: &str, attempts: u16, use_cache: bool, use_certificate: bool) {
         // Remove protocol
         let url = if url.starts_with("gemini://") {
             url.strip_prefix("gemini://").unwrap()
@@ -127,7 +143,7 @@ impl GeminiClient {
             URL_CAPSULE_HISTORY => self.history.to_capsule(),
             URL_CAPSULE_BOOKMARKS => self.bookmark_manager.to_capsule(),
             _ => {
-                let response = GeminiClient::get_page(url);
+                let response = self.get_page(url, use_certificate);
 
                 let status_code = response.status_code;
                 let meta = &response.meta;
@@ -163,7 +179,7 @@ impl GeminiClient {
                     // Redirection
                     30..=31 => {
                         if attempts < MAX_CONNECTION_ATTEMPTS {
-                            self._navigate_to(&url_utils::concat_url(url, meta), attempts+1, false);
+                            self._navigate_to(&url_utils::concat_url(url, meta), attempts+1, false, false);
                             self.actual_capsule.clone()
                         } else {
                             Capsule::new(&response.url, &format!("{status_code} {meta}: Reached maximum redirect attempts to {url}"))
@@ -178,9 +194,17 @@ impl GeminiClient {
                         Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
                     },
                     // Certificate request
-                    60..=62 => {
+                    60 => {
+                        if attempts < MAX_CONNECTION_ATTEMPTS {
+                            self._navigate_to(url, attempts+1, use_cache, true);
+                            self.actual_capsule.clone()
+                        } else {
+                            Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
+                        }
+                    },
+                    61..=62 => {
                         Capsule::new(&response.url, &format!("{status_code} {meta}: Couldn't connect to {url}"))
-                    }
+                    },
                     _ => {
                         Capsule::from_response(&response)
                     }
