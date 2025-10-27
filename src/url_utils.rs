@@ -19,9 +19,9 @@ pub fn get_hostname(url: &str) -> String {
     }
 }
 
-/// Extracts the base resource path from a URL.
+/// Extracts the route to a resource path from a URL.
 ///
-/// This function returns the path portion of a URL (e.g., "/resource").
+/// This function returns the path previous to the resource of a URL (e.g., "/resource").
 ///
 /// Parameters:
 /// - url: A string slice representing the full URL.
@@ -35,6 +35,15 @@ pub fn get_base_resource_url(url: &str) -> String {
         url.to_string()
     }
 }
+
+pub fn get_resource_name(url: &str) -> String {
+    if let Some(pos) = url.rfind('/') {
+        url[pos + 1..].to_string()
+    } else {
+        url.to_string()
+    }
+}
+
 
 /// Parses a URL and concatenates a partial path to it.
 ///

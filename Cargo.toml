@@ -13,4 +13,4 @@ chrono = "*"
 sha2 = "*"
 hex = "*"
 rcgen = { version = "*", features = ["pem"] }
-
+open = "*"

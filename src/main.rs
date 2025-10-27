@@ -9,13 +9,13 @@ mod url_utils;
 mod history_manager;
 mod history_entry;
 mod session_history;
-mod image;
+mod mimetype;
 mod capsule;
 mod constants;
 mod bookmark_manager;
 mod data_directory;
 
-// TODO: Don't generate certificates automatically
+// TODO: Don't generate certificates automatically on status code 60
 // TODO: Dont reuse certificates on a path above the one where the 60 request was made
 // TODO: Make F5 flush the screen
 // TODO: Remove :1965 and :1965/ in the middle of URLs

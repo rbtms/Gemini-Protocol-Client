@@ -13,7 +13,7 @@ use crate::history_manager;
 use history_manager::History;
 use crate::session_history;
 use session_history::SessionHistory;
-use crate::image;
+use crate::mimetype;
 use crate::capsule;
 use capsule::Capsule;
 use crate::constants::*;
@@ -169,11 +169,12 @@ impl GeminiClient {
                     20 => {
                         self.history.add_url(&response.url);
 
-                        if meta == "image/jpeg" {
-                            image::show_image(&response.body);
-                            Capsule::new(&response.url, "Image Downloaded")
-                        } else {
+                        if meta.contains("text") {
                             Capsule::from_response(&response)
+                        } else {
+                            let file_path = mimetype::download_and_open_file(&response.body,
+                                &url_utils::get_resource_name(&response.url));
+                            Capsule::new(&response.url, &format!("File downloaded to {file_path}"))
                         }
                     },
                     // Redirection

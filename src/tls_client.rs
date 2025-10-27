@@ -13,7 +13,7 @@ type TlsTcpStream = TlsStream<TcpStream>;
 const PORT_GEMINI: u32 = 1965;
 const TIMEOUT_CONNECTION: Duration = Duration::from_secs(6);
 const TIMEOUT_READ_WRITE: Duration = Duration::from_secs(6);
-const MAXIMUM_REQUEST_RETRIES: usize = 10;
+const MAXIMUM_REQUEST_RETRIES: usize = 2;
 const ERROR_CONNECTION_NOT_ESTABLISHED: &str = "Connection not established.";
 
 pub struct GeminiTlsStream {
