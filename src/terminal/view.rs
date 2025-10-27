@@ -145,18 +145,29 @@ impl View {
         )
     }
 
-    fn create_link_start(url: &str, desc: &str) -> Line<'static> {
-        Line::from(vec![
-            // Stylize the link
-            Span::styled(
-                url.to_string(),
-                Style::default().fg(COLOR_LINKS),
-            ),
-            // Add a middle space
-            Span::raw("  ".to_string()),
-            // Add the description
-            Span::raw(desc.trim_start().to_string())
-        ])
+    fn create_link_start(url: &str, desc: &str, code_buf: &str) -> Line<'static> {
+        let format_f = |s: &str, color| Span::styled(s.to_string(), Style::default().fg(color));
+
+        let mut formatted_url = if url.starts_with('[') {
+            let (code, _url) = url.split_once(' ').unwrap();
+
+            let code = code.split_ascii_whitespace().rev().next_back().unwrap();
+            let code = code.strip_prefix('[').unwrap().strip_suffix(']').unwrap();
+
+            let mut formatted_url = vec![format_f("[", COLOR_LINKS)];
+            formatted_url.push(format_f(&code[..code_buf.len()], Color::Black));
+            formatted_url.push(format_f(&code[code_buf.len()..], COLOR_LINKS));
+            formatted_url.push(format_f("]", COLOR_LINKS));
+            formatted_url.push(format_f(&format!(" {_url}"), COLOR_LINKS));
+            formatted_url
+        } else {
+            vec![format_f(url, COLOR_LINKS)]
+        };
+
+        formatted_url.push(Span::raw("  ".to_string()));
+        formatted_url.push(Span::raw(desc.trim_start().to_string()));
+
+        Line::from(formatted_url)
     }
 
     pub fn create_quote(line: &str) -> Line<'static> {
@@ -191,7 +202,7 @@ impl View {
                 ParsedLine::Header2(line) => lines.push(View::create_bold_line(line, COLOR_H2)),
                 ParsedLine::Header3(line) => lines.push(View::create_bold_line(line, COLOR_H3)),
                 ParsedLine::Preformatted(line) => lines.push(View::create_peformatted_line(line)),
-                ParsedLine::LinkStart(url, desc) => lines.push(View::create_link_start(url, desc)),
+                ParsedLine::LinkStart(url, desc) => lines.push(View::create_link_start(url, desc, &self.link_code_buf)),
                 ParsedLine::LinkDescContinuation(line) => lines.push(Line::raw(line.to_string())),
                 ParsedLine::ListElementStart(line) => {
                     let line = format!("• {}", line);
