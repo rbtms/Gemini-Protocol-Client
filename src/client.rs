@@ -315,7 +315,7 @@ impl GeminiClient {
                             self.mode = ClientInputMode::View;
                             self.navigate_to(&url, false);
                         // If there are no more available codes, reset it as well
-                        } else if view.is_current_code_too_long() {
+                        } else if view.is_current_code_too_long() || !view.is_current_code_valid() {
                             view.set_link_code_display(false);
                             self.mode = ClientInputMode::View;
                         }

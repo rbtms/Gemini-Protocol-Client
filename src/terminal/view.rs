@@ -57,6 +57,18 @@ impl View {
         code_length <= self.link_code_buf.len()
     }
 
+    pub fn is_current_code_valid(&self) -> bool {
+        let mut is_valid = false;
+
+        for link in &self.links {
+            if link.get_code().starts_with(&self.link_code_buf) {
+                is_valid = true;
+            }
+        }
+
+        is_valid
+    }
+
     pub fn set_link_code_display(&mut self, val: bool) {
         // Reset the buffer
         if val == false {
