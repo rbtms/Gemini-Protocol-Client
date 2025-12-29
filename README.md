@@ -17,9 +17,9 @@
 
 ## Getting Started
 
-1. Install **Rust**
+1. Install Rust.
 2. Clone the repository
-3. **Build and run**:
+3. Build and run:
 
    ```bash
    cargo run
