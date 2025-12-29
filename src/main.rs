@@ -21,6 +21,8 @@ mod data_directory;
 // TODO: Remove :1965 and :1965/ in the middle of URLs
 // TODO: Search
 // TODO: Bug. When responding to status code 10, the form input is filled with the URL
+// TODO: Bug when inputting utf8 on url bar
+// TODO: Sometimes it requires entering backspace two times to go to the previous page
 
 const DEFAULT_URL: &str = "geminiprotocol.net";
 
